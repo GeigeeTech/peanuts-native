@@ -84,7 +84,7 @@ class ZstdBlocks(unittest.TestCase):
 
     def test_a_block_longer_than_its_raw_size_is_refused(self):
         p = self.write(**{'Maps/A.uexp': ('Zstd', zstd_blocks(self.small), len(self.small) - 1)})   # the index says one byte less than the frame holds
-        with self.assertRaisesRegex(ValueError, r'Maps/A\.uexp block 0 does not decode \(the frame does not end within'): p.read('Maps/A.uexp')
+        with self.assertRaisesRegex(ValueError, r'Maps/A\.uexp block 0 does not decode \(the stream does not end within'): p.read('Maps/A.uexp')
 
     def test_a_block_shorter_than_its_raw_size_is_refused(self):
         p = self.write(**{'Maps/A.uexp': ('Zstd', zstd_blocks(self.small), len(self.small) + 1)})

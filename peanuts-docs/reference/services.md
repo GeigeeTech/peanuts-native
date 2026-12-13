@@ -34,7 +34,7 @@ Most service calls can be found before they crash, before the first boot or the 
   - [DRAGON QUEST VII Reimagined](../../dm/games/0100A9D01C446000/README.md) (SDK 19.3.1): the import list against the hooks gave the rest before they were met; the rest fill the game's own structures or sit behind a socket that fails offline.
   - [Pokémon Legends: Z-A](../../dm/games/0100F43008C44000/README.md) (19.3.11): the import list against the hooks (the survey's `nso_syms.py` table, then `main`'s undefined `nn::` symbols that no `HLE_FORCE` names) left 86 candidates; most only fill the game's own structures (error and web argument builders, `prepo` report buffers, `swkbd` configuration, the audio resampler, `nn::async`). The ones that reach a service were hooked before they were met where the answer is clear: `time::ToPosixTime` with an explicit rule, `album::SaveCurrentScreenshot`, `err::ShowApplicationError` and the `ShowShopAddOnContentList(UserHandle)` overload.
   - [STEINS;GATE RE:BOOT](../../dm/games/01008BC024FDE000/README.md) (SDK 20.5.17): `nn::audio::SetAudioOutVolume` ([AudioOut volume kept per output](audio.md#audioout-volume-kept-per-output)) was among `main`'s imports that no host hook names; the others there fill the game's own structures or run in `sdk` (the CPU audio renderer, the swkbd and hid argument builders).
-  - [Paper Mario: The Thousand-Year Door](../../dm/games/0100ECD018EBE000/README.md) (SDK 15.3.2): `nn::settings::GetAvailableLanguageCodes` was the one import of `main` that no host hook names and that reaches a service; `fs::MountRamDisk` and the swkbd and hid helpers it also imports run in `sdk` or were never called.
+  - [Paper Mario: The Thousand-Year Door](../../dm/games/0100ECD018EBE000/README.md) (SDK 15.3.2): `nn::settings::GetAvailableLanguageCodes` was the one import of `main` that no host hook names and that reaches a service; the swkbd and hid helpers it also imports run in `sdk` or were not called during bring-up. Later play needed the [RAM-disk mount hook](#ram-disk-remount-reports-that-the-name-is-already-mounted).
   - [Catherine: Full Body](../../dm/games/0100BF00112C0000/README.md) (SDK 8.2.1): besides `GetAvailableLanguageCodeCount`, the other imports no hook names run in `sdk` (the `LanguageCode` comparison, `ClockSnapshot`'s constructor and getters, fibers, `NumberLineAllocator`).
   - [Animal Crossing: New Horizons](../../dm/games/01006F8002326000/README.md) (SDK 20.5.4): the clock, region and album calls under their own entries below were found in `main`'s imports before the first boot.
   - [The Great Ace Attorney Chronicles](../../dm/games/010036E00FB20000/README.md) (SDK 10.4.1): listed after its first boot crashed in `oe::DisableAlbumImageTakenNotification`; the calls found are in the entries under `## Display, window and operation mode`, `## File system and save data` and `## Accounts, network, shop and parental controls`.
@@ -79,6 +79,13 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Found on:** [Dying Light Platinum Edition](../../dm/games/01008C8012920000/README.md) (SDK 12.3; `main+0x1e1ce94` while starting), in reported runs on an AYN Odin 3: it boots to its menus.
 - **Without a `Uid`:** the same list for the current user (`_ZN2nn7friends13GetFriendListEPiPNS_7account23NetworkServiceAccountIdEiiRKNS0_12FriendFilterE`) reports an empty list and a failure, as the `Friend` overload. Tomb Raider: Definitive Edition (0100092021C80000; GitHub pull requests #1831, #1851) asks for it while starting and did not boot without the hook; with it the game reaches gameplay in the author's runs on a OnePlus Pad 2 (Turnip T30 and Qualcomm's 762.41 driver).
 
+### SDK 12's `friends::GetPlayHistoryRegistrationKey` without a `Uid`
+
+- **Symptom:** `nn::diag` abort with Result `0xe15` (`sm`, not registered) under `nn::friends::GetPlayHistoryRegistrationKey`, right after `[RED] sf: the game connects to service friend:u itself, which the host does not serve`, within a second of the first frames.
+- **Cause:** the overload without the `Uid` (`EPNS0_26PlayHistoryRegistrationKeyEb`), which the host did not take over: the SDK's `friends::detail::ipc::Initialize` opened `friend:u` itself.
+- **Fix:** `hle_friends.c` takes it over like the overload with a `Uid`, for the user the game starts with (`DM_USER`, else the first): a local key while a co-op node exists, else a failure, as the other friends calls that need the service do ([Account, friends, play data and Nintendo Account calls](#account-friends-play-data-and-nintendo-account-calls)).
+- **Found on:** Hotline Miami and Hotline Miami 2: Wrong Number, programs 1 and 2 of Hotline Miami Collection (SDK 12.3.3; both start and play past it).
+
 ### SDK 6's `account::OpenPreselectedUser` returns a Result
 
 - **Symptom:** the first loading screen never ends; `DM_FS=1` shows `save:/system` "not found" and no `fs mount save`.
@@ -94,6 +101,13 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Cause:** `opendir` succeeded, but the following `calloc` of `dirh_t` was dereferenced without a null check. Returning early without cleanup would also leak the already-open `DIR`.
 - **Fix:** close the directory on allocation failure, preserve `errno` across cleanup, and return the existing filesystem failure through `err_res` before publishing a handle. The caller's output stays untouched, as on the other failed-open paths. `t_fs_directory.c` injects allocation failure in the real handler, checks the descriptor is closed and the output unchanged, then exercises successful open, count, read and close.
 - **Found on:** the [GCC audit in issue #313](https://github.com/seedds/nxnative/issues/313#issuecomment-6523656102), reproduced with a synthetic directory and allocation fault injection; no game-specific failure was reported.
+
+### RAM disk remount reports that the name is already mounted
+
+- **Symptom:** a cutscene aborts with Result `0x7802` (`ResultMountNameAlreadyExists`) on the next `nn::fs::MountRamDisk`.
+- **Cause:** the SDK mounted the scratch disk in its own table, while the host handled `Unmount` and saw no matching entry in its table. The SDK still owned the name on the next mount.
+- **Fix:** handle the RAM-disk mount with an empty writable host directory in the same table as `Unmount` and the file hooks. Unmount removes only that directory. The directories live in `<temporary storage>_ramdisk`, beside the game's temporary storage rather than in the guest buffer or inside `temp:`, and the first RAM-disk mount of a run removes any a killed run left there.
+- **Found on:** [Paper Mario: The Thousand-Year Door](../../dm/games/0100ECD018EBE000/README.md) 1.0.1, during the Chapter 3 Glitz Pit cutscene ([issue #1620](https://github.com/igawa6/peanuts-native/issues/1620)).
 
 ### The SDK's own `fs::IsMounted` reads an empty mount table
 
@@ -223,6 +237,13 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Cause:** SDK 20 file system calls that reach a service.
 - **Fix:** cache storage: `OpenCacheStorageList` / `ReadCacheStorageList` report none, `CreateCacheStorage` / `MountCacheStorage` use a host folder beside the temporary storage. `fs::IsSaveDataExisting(ApplicationId, Uid)` for another title (it asks for Breath of the Wild's save: none) and `MountSaveDataReadOnly`.
 - **Found on:** [The Legend of Zelda: Tears of the Kingdom](../../dm/games/0100F2C0115B6000/README.md) (1.4.3, the same `sdk` build as Breath of the Wild 1.9.0).
+
+### Read-only mount of this program's save data
+
+- **Symptom:** every launch repeats first-boot setup (such as the EULA) and character select shows all 30 slots as `?` (neither base nor DLC characters unlock), with `[RED] fs read-only mount of another program's save data save: program 01002c000b552000, the host has none` in the log.
+- **Cause:** `nn::fs::MountSaveDataReadOnly` (`hle_fs.c` `h_fs_MountSaveRO`) returned `ResultTargetNotFound` (`0x7d402`) unconditionally as if every call targeted another title, even when `app` was `0` or the running title's own `DM_GAME_PROGRAM_ID`.
+- **Fix:** when `app` is `0` or `DM_GAME_PROGRAM_ID`, `h_fs_MountSaveRO` mounts `user_save_dir(uid)` read-only via `mount_ex(name, dd, 1, 0, 1)` (`RES_TARGET_NOT_FOUND` if the save folder does not exist yet), and `h_fs_SaveExisting` also maps `app == 0` to `DM_GAME_PROGRAM_ID`. Only other `ApplicationId` values still return `RES_TARGET_NOT_FOUND` with `[RED]`. Test: `dm/host/tests/t_fs.c`.
+- **Found on:** Taiko no Tatsujin: Drum 'n' Fun! (`01002C000B552000`, Android, Retroid Pocket G2).
 
 ### Device save data on the account save's directory
 
@@ -920,6 +941,14 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Found on:** [Mario Kart 8 Deluxe](../../dm/games/0100152000022000/README.md) 4.0.1, local play between two Android devices (2026-11-29).
 - **Check:** `t_net_coop` (`dm/host/tests`).
 
+### Local wireless crashes in SetWirelessControllerRestriction
+
+- **Symptom:** Super Smash Bros. Ultimate, started with Peanuts Local (host or join), crashes when it opens Local Wireless: a null read at `sdk+0x2bd944`, called from `main+0x16a5f34`, right after the log's `h_ldn_Init -> 0` and `h_ldn_State -> 0x1`.
+- **Cause:** the game calls `nn::ldn::SetWirelessControllerRestriction` after `nn::ldn::Initialize`. `Initialize` is hooked and that call was not, so it ran the SDK's own code, which loads a service object that only the SDK's own `Initialize` makes.
+- **Fix:** hooked (`hle_offline.c`): it succeeds while a co-op node exists ([above](#opt-in-ldn-sessions-and-virtual-udp-sockets)) and fails without one, as the other `nn::ldn` calls do. There is no radio to share with wireless controllers here, so it sets nothing.
+- **Found on:** [Super Smash Bros. Ultimate](../../dm/games/01006A800016E000/README.md), local play between an AYN Thor (host) and a Galaxy S26 Ultra (station), 0.1.11 with this hook (2026-12-10).
+- **Check:** `t_net_coop` (`dm/host/tests`); `h_ldn_WlCtl -> 0` in each device's log.
+
 ### Local play drops a player in the middle of a race on devices with different panels
 
 - **Symptom:** in Mario Kart 8 Deluxe's local play between two Android devices, the lobby and the race start work, then one player leaves the room in the middle of the race (station: `Close`, then `ldn: state 5 -> 4`, the game's own disconnect reason 1; host: `node 1 left`). Every datagram arrived; nothing in the network failed.
@@ -1146,6 +1175,8 @@ Most service calls can be found before they crash, before the first boot or the 
 - **Cause:** the fighters' code is 98 NROs inside `data.arc`, registered by `.nrr/cross2_*.nrr`. The SDK's own `LoadModule` (SDK 8.2.1 `LoadModuleInternal`, `sdk+0x347460`) uses the service only to map the image, then zeroes bss, relocates through rtld's module lists, calls the module's init and binds the variables of the modules loaded before; the host replaces rtld, so it takes over the whole call.
 - **Fix:** the NROs are collected at pack time by the SHA-256s the NRRs list (`dm/tools/nro_collect.py`: loose files, the current files of an indexed archive, or a scan for stored and zstd-framed NROs; Smash's NRRs of older releases also register 666 superseded copies, which `data.arc` still holds and which are left out), rewritten like any module (`patch_nso.py` reads NROs: the flat image, segments at +0x20, build ID at +0x40) and listed in `<patched dir>/nro.tsv`. The host maps them all at start and keeps them out of symbol lookups; `LoadModule` finds one by the image's SHA-256, restores its data and bss (after the first load), relocates it against the modules loaded then in load order, binds the earlier modules' symbol relocations it defines (main's `lua2cpp` stubs), fills `nn::ro::Module` as the SDK does (+0 module, +8 state 1, +0x10 image, +0x18 buffer) and calls its `DT_INIT`; `UnloadModule` calls `DT_FINI` and binds every relocation that pointed into it again (`loader.c` "NRO modules", `hle_ro.c`). `GetBufferSize` returns the bss size from header +0x38 as the SDK does. The startup init pass must skip NROs (their init ran unrelocated and crashed). Only data is written at a load, so it works with code embedded in the iOS executable: `gen_embed.py` packs the NROs into three sections (`__dm_nro_x0`, `__DM_NRO_W`, `__dm_nro_x1`) and a table of their pieces (`__dm_nro_tab`), since a Mach-O file has at most 255 sections and three per NRO would pass it, and `map_image` maps an NRO from there (`loader.c` `nro_pieces`).
 - **Found on:** [Super Smash Bros. Ultimate](../../dm/games/01006A800016E000/README.md) (13.0.5): it loads six NROs in its first 30 s and calls none of the stubs. Played on an iPhone.
+
+The collector also reads `.nrolz` containers, which Super Mario Sunshine 1.1.4 uses in Super Mario 3D All-Stars. A 32-bit big-endian size precedes a raw LZ4 block. The collector takes the decoded NRO only when its size agrees with the container and its SHA-256 matches the NRR registration.
 
 ### NRO tables sized from the manifest and snapshots taken on demand
 
