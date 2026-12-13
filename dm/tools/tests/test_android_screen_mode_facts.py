@@ -75,7 +75,7 @@ def columns(t):
 
 def groovy_jar():
     found = sorted(glob.glob(os.path.expanduser('~/.gradle/wrapper/dists/gradle-*/*/gradle-*/lib/groovy-3*.jar')))
-    found = [f for f in found if re.search(r'/groovy-3[0-9.]*\.jar$', f)]
+    found = [f for f in found if re.fullmatch(r'groovy-3[0-9.]*\.jar', Path(f).name)]
     return found[-1] if found else None
 
 
@@ -110,7 +110,7 @@ def parse_with_profile(cols):
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'BuildConfig.java').write_text(STUB)
         (Path(d) / 'ScreenFacts.java').write_text(HARNESS)
-        (Path(d) / 'table.tsv').write_text('\n'.join(table), encoding='utf-8')
+        (Path(d) / 'table.tsv').write_bytes('\n'.join(table).encode('utf-8'))   # Profile.parse splits on LF. A CR would become part of the fonts column.
         subprocess.run(['javac', '-Xlint:all', '-Werror', '-encoding', 'UTF-8', '-d', d, str(SRC / 'Profile.java'), str(Path(d) / 'BuildConfig.java'), str(Path(d) / 'ScreenFacts.java')],
                        check=True, capture_output=True, text=True)
         r = subprocess.run(['java', '-cp', d, 'dev.nxnative.android.ScreenFacts', str(Path(d) / 'table.tsv')], capture_output=True, text=True, check=True)

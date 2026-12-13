@@ -6,7 +6,6 @@ Checked here: game.py's values and macro, the macro for every real profile, the 
 (dm/host/tests/t_guest_layout.c, compiled and run), and that the shared host code which needs the alias region's range takes the run's region (dm_guest_alias_range), not the
 profile's mem_alias."""
 from pathlib import Path
-import os
 import re
 import shutil
 import subprocess
@@ -18,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / 'dm/games/game.py'
 GEN = ROOT / 'dm/peanuts/profile/gen_runtime_profile.py'
 HOST = ROOT / 'dm/host'
-SET = {t: 39 for t in ('01007E301AA90000', '01005EA01C0FC001', '01005EA01C0FC000', '0100B36008F90000', '010014C011146000', '0100429011144000', '0100317013770000', '0100453019AA8000', '010067300059A000', '01006A800016E000', '010074F013262000', '01003DC0144B6000', '01009B50139A8000', '01008C8012920000', '01006C5015E84000', '010043B013C5C000', '0100210019428000', '0100BD400DC52000', '0100B0500FE4E000', '010075001CDAA000')}   # title ID: the address_space its profile states
+SET = {t: 39 for t in ('01007E301AA90000', '01005EA01C0FC001', '01005EA01C0FC000', '0100B36008F90000', '010014C011146000', '0100429011144000', '0100317013770000', '0100453019AA8000', '010067300059A000', '01006A800016E000', '010074F013262000', '01003DC0144B6000', '01009B50139A8000', '01008C8012920000', '01006C5015E84000', '010043B013C5C000', '0100210019428000', '0100BD400DC52000', '0100B0500FE4E000', '010075001CDAA000', '01006DC010326000')}   # title ID: the address_space its profile states
 ID = '0100000000F0F000'
 TSV = ('title_id\t' + ID + '\nname\tTest\nprogram_id\t' + ID + '\nmodules\tmain\nromfs_marker\tromfs.img\n'
        'mem_reserve\t0x100000\nmem_alias\t0x100000\nmem_stack\t0x100000\napp_pool\t0x100000\n')
@@ -27,13 +26,12 @@ TSV = ('title_id\t' + ID + '\nname\tTest\nprogram_id\t' + ID + '\nmodules\tmain\
 def header(rows=None, title=ID):
     """(exit code, output, the DM_GAME_ADDRESS_SPACE lines) of game.py header: a synthetic profile with these rows, or a real one (rows None)"""
     with tempfile.TemporaryDirectory() as d:
-        env = dict(os.environ)
         if rows is not None:
             Path(d, title).mkdir()
             (Path(d, title) / 'game.tsv').write_text(TSV + rows)
-            env['DM_GAMES_DIR'] = d
+            title = str(Path(d, title))   # game.py accepts a folder directly. A Windows drive letter splits DM_GAMES_DIR at the colon.
         out = Path(d, 'game.h')
-        r = subprocess.run([sys.executable, str(GAME), 'header', title, str(out)], env=env, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(GAME), 'header', title, str(out)], capture_output=True, text=True)
         lines = [ln.split('//')[0].strip() for ln in out.read_text().splitlines() if 'DM_GAME_ADDRESS_SPACE' in ln] if out.exists() else []
     return r.returncode, (r.stderr + r.stdout).strip(), lines
 
