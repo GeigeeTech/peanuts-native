@@ -8,6 +8,7 @@
 #include "vka.h"
 #include "vka_memu_spv.h"
 #include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_progsnap.h"   // BindProgram records' program copies
 #include "../nvn/dmsh_chain.h"
 #include "../nvn/dmsh_chain_vk.h"
 #include "game_profile.h"
@@ -685,6 +686,32 @@ static uint32_t *lib_words(const vka_shlib *L, const dmsh_vk_entry *e, const dms
     if (ci) { size_t on = 0; int ns = 0; char e2[200]; vka_csimg_site s2[32];
               uint32_t *o = vka_spv_cs_img_ubo(w, *nb / 4, ci->ubo_binds, ci->ubo_regs, ci->n_ubo, ci->c0_bind, ci->ns_binds, ci->n_ns, ci->used_mask, s2, 32, &ns, &on, e2, sizeof e2);
               if (o) { free(w); w = o; *nb = on * 4; } }
+    // Bypass bogus non-c0 UBO size checks in multi-target global-memory helpers so they reach their GMEM_MAP fallback (vka_spv_gmem_bypass)
+    if (w && e && VKA_ENV("DM_VK_GMEM_BYPASS", 1)) {
+        const dmsh_vk_bind *b = vka_shlib_binds(L, e);
+        uint32_t base = e->stage == DMSH_VK_STAGE_CS ? 0 : (uint32_t)e->stage * DMSH_VK_STAGE_BINDINGS, gmem_b = ~0u;
+        uint64_t cm = 0, sm = 0;
+        for (unsigned i = 0; i < e->bind_count; i++) if (b[i].set == DMSH_VK_SET_DRAW) {
+            if (b[i].kind == DMSH_VK_KIND_GMEM_MAP) gmem_b = b[i].binding;
+            else if (b[i].binding >= base && b[i].binding - base < 64) {
+                uint64_t bit = 1ull << (b[i].binding - base);
+                if (b[i].kind == DMSH_VK_KIND_CBUF) cm |= bit;
+                else if (b[i].kind == DMSH_VK_KIND_SBUF_UBO) sm |= bit;
+            }
+        }
+        if (gmem_b != ~0u && cm && sm) {
+            size_t on = 0; int sites = 0; char e2[200] = "";
+            uint32_t *o = vka_spv_gmem_bypass(w, *nb / 4, base, cm, sm, gmem_b, &on, &sites, e2, sizeof e2);
+            if (o) {
+                free(w); w = o; *nb = on * 4;
+                static _Atomic int nlog;
+                if (atomic_fetch_add(&nlog, 1) < 16) VLOG("shader %016llx: bypassed %d non-c0 UBO bounds check%s in GMEM_MAP multi-target helper%s (DM_VK_GMEM_BYPASS=0 off)", (unsigned long long)e->key, sites, sites == 1 ? "" : "s", sites == 1 ? "" : "s");
+            } else if (e2[0]) {
+                static _Atomic int nerr;
+                if (atomic_fetch_add(&nerr, 1) < 8) VRED("shader %016llx: gmem_bypass failed: %s", (unsigned long long)e->key, e2);
+            }
+        }
+    }
     if (w && V.memu && e && e->stage == DMSH_VK_STAGE_FS && (e->flags & DMSH_VK_F_MESH_PRIM)) {
         size_t on = 0; char e2[160]; uint32_t *o = vka_memu_fs_flat(w, *nb / 4, &on, e2, sizeof e2);
         if (o) { free(w); w = o; *nb = on * 4; }
@@ -1238,11 +1265,21 @@ int vka_prog_shaders(const prog_t *p, vka_progsh *out) {
     if (!p || !p->serial) return 0;
     pthread_mutex_lock(&g_mu); prent *e = pr_find(p->serial); if (e) *out = e->ps; pthread_mutex_unlock(&g_mu);
     if (e) return 1;
+    // memory that is no program (finalized, freed or reused by the game; BindProgram records hold copies, nvn_progsnap.h): its stages are not read, its draws are skipped
+    if (!nvn_prog_is_program(p)) {
+        out->bad |= VKA_BAD_MISSING; static _Atomic int n;
+        if (atomic_fetch_add(&n, 1) < 4) VRED("a draw names program memory that holds no program (magic %08x, serial %llu): its draws are skipped", p->magic, (unsigned long long)p->serial);
+        return 1;
+    }
     pthread_mutex_lock(&g_mu); int ok = lib_load(); pthread_mutex_unlock(&g_mu);
     if (!ok) return 0;
     for (unsigned i = 0; i < p->nstage && i < 6; i++) {   // (a program has at most 6 shaders: hle_nvn.c nvnProgramSetShaders)
         uint8_t md[8];
-        if (!prog_key(p, i, md)) continue;
+        if (!prog_key(p, i, md)) {   // a stage without shader data (no control section): the program cannot draw
+            out->bad |= VKA_BAD_MISSING; static _Atomic int n;
+            if (atomic_fetch_add(&n, 1) < 8) VRED("program serial %llu stage %u has no shader data (no control section): its draws are skipped", (unsigned long long)p->serial, i);
+            continue;
+        }
         uint64_t key = vka_shlib_key(md);
         const vka_shlib *L; const dmsh_vk_entry *en = lib_find(key, &L);   // PEANUTS: or a mod's library (lib_find)
         if (!en) {

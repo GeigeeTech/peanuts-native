@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>   // PEANUTS: getenv/atoi (vka_red_repeat)
 #include "../nvn/nvn_obj.h"
+#include "../nvn/nvn_progsnap.h"   // vka_dstate.pown: the queue's own copies of the programs it binds
 #include "../../host/dm.h"
 #include "vka_fmtlist.h"
 #include "vka_soft.h"
@@ -196,7 +197,7 @@ void vka_rp_exec(const uint8_t *handle, uint64_t fence);   // fence: the submiss
 uint64_t vka_rp_sub_commit(uint64_t reserved);
 void vka_rp_queue_activate(uint64_t serial);
 void vka_rp_queue_forget(uint64_t serial);
-void vka_rp_prog_forget(const prog_t *p);   // a finalized program leaves every queue's bindings (replay thread)
+void vka_rp_prog_forget(const prog_t *p, uint64_t serial);   // a finalized program leaves every queue's bindings (replay thread)
 void vka_rp_set_queue_origin(int on);
 int vka_worker_on(void);                              // DM_VK_WORKER (default 1): submissions are replayed on the replay worker thread
 uint64_t vka_present_reserve(void);
@@ -381,10 +382,12 @@ typedef struct vka_img {
     // through (1 linear, 2 sRGB); rb_holds: how many of its holds are a readback's (they read no field of it unlocked: img_storage_upgrade does not count them)
     uint64_t rb_gen, rb_fence, rb_pgen, rb_pfence, rb_frame; uint8_t rb_rt, rb_redrawn, rb_pok, rb_srgb; uint16_t rb_holds;
     uint32_t smap_n;   // PEANUTS: its entries in the serial map (vka_smap.h vksm_del_im), under g_tmu
+    uint64_t *sb_ph; uint32_t sb_np; uint8_t sb_ok;   // PEANUTS: DM_VK_REUP_SAME (vka_tex.c same_skip): a hash per 4 KiB page of its storage as the image holds it (0 = not known), sb_np pages; sb_ok: the hashes stand
+    uint32_t dg_n, dg_same; uint64_t dg_bytes, dg_hash;   // PEANUTS: DM_VK_REUP_LOG (vka_tex.c reup_note): re-uploads since the last line, those whose bytes matched the previous one, bytes, that hash
 } vka_img;
 // The image family and texel buffer switches (DM_VK_IMG_FAMILY, DM_VK_TBUF_STATIC) leave these as they were: the sizes and the offset below are
-// the ones before them on 64-bit Android (arm64-v8a). A change of either struct for another reason updates the numbers (PEANUTS: 808 with wr_last, wr_run)
-_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 808 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
+// the ones before them on 64-bit Android (arm64-v8a). A change of either struct for another reason updates the numbers (PEANUTS: 848 with wr_last, wr_run and the re-upload fields)
+_Static_assert(sizeof(void *) != 8 || (sizeof(vka_imem) == 40 && sizeof(vka_img) == 848 && __builtin_offsetof(vka_img, gl_ahb) == 268), "vka_imem / vka_img layout");
 // PEANUTS begin: resolution scale (DM_RES_SCALE, restart only): vka_resscale.h the arithmetic, vka_resscale.inc (in vka_tex.c) the images and what the rest is for
 #include "vka_resscale.h"
 #include "vka_imgdecl.h"   // PEANUTS: the formats its shader images declare (vka_shader.c, vka_draw.c)
@@ -667,6 +670,7 @@ double vka_gpu_span_ms(uint64_t f);   // frame f's submissions from first part's
 typedef struct {
     vka_bstate b;
     const prog_t *bst[VKA_NSTAGE], *cprog;   // the program bound per graphics stage (NVN stage bits; [5] unused, [6] / [7] NVN2's task and mesh bits), the compute program
+    prog_snap_t pown[VKA_NSTAGE + 2];   // the copies bst / cprog name: a BindProgram record's copy lives in the game's command memory (nvn_progsnap.h nvn_prog_own)
     blend_st blend[8]; color_st color; chmask_st chmask; ms_st ms; poly_st poly; ds_st ds;
     va_st attr[16]; int nattr; vs_st stream[16]; int nstream; NVNbufferRange vbuf[16];
     uint32_t st_vmask[2], st_wmask[2], st_ref[2];
@@ -684,6 +688,7 @@ typedef struct {
 } vka_dstate;
 uint64_t vka_stamp(void);   // a new stamp, never 0 and never given twice
 void vka_dstate_reset(vka_dstate *d);
+void vka_dstate_moved(vka_dstate *to, const vka_dstate *from);   // after a struct copy: the bindings name the copy's own program copies (vka_draw.c)
 int vka_classic_rp(void);   // DM_VK_CLASSIC_RP: the game's passes as VkRenderPasses with imageless framebuffers (vka_draw.c)
 VkRenderPass vka_rp_compat(const VkFormat *cf, uint32_t n, VkFormat df, VkFormat sf, uint32_t samples);   // a render pass pipelines of those targets are made against
 int vka_state_op(vka_dstate *d, uint32_t op, const void *a);   // 1 = a state record, taken

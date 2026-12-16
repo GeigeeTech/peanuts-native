@@ -287,7 +287,7 @@ public final class BottomPanel extends Presentation {
         TextView t = PUi.title(c, "Peanuts Native");
         t.setGravity(Gravity.CENTER);
         PUi.add(col, t, 16, PUi.wrap());
-        String id = BuildConfig.NX_PEANUTS_ID;
+        String id = dev.peanuts.update.Shown.version(BuildConfig.NX_PEANUTS_ID);
         if (id != null && !id.isEmpty()) {
             TextView v = PUi.text(c, id, 13, R.color.bn_text_2, 600);
             v.setGravity(Gravity.CENTER);
@@ -649,6 +649,11 @@ public final class BottomPanel extends Presentation {
     }
 
     private void bindCard(BottomScreen.Card k) {
+        cardBox.animate().cancel();
+        slidingTo = null;
+        cardBox.setAlpha(1f);
+        cardBox.setTranslationX(0f);
+        cardBox.setTranslationY(0f);
         Context c = getContext();
         boolean same = shownCard != null && shownCard.titleId.equals(k.titleId);
         shownCard = k;
@@ -683,9 +688,6 @@ public final class BottomPanel extends Presentation {
         if (tile.width != side) { tile.width = side; tile.height = side; cardTile.setLayoutParams(tile); }
         setLine(cardTogetherLine, cardTogetherLine, together ? PlayTogetherCard.line(dev.peanuts.local.LdnGames.tested(k.titleId)) : null);
         setLine(cardNearby, cardNearby, together ? CardRooms.line(k.titleId) : null);
-        cardBox.setAlpha(1f);
-        cardBox.setTranslationX(0f);
-        cardBox.setTranslationY(0f);
     }
 
     /** A cover's art landed after its card showed */
@@ -850,6 +852,7 @@ public final class BottomPanel extends Presentation {
     /** Crossfade (cut under reduced motion); the incoming page rises a little */
     private void switchTo(int next) {
         if (pages == null || next == page) return;
+        if (cardBox != null) { cardBox.animate().cancel(); slidingTo = null; }
         if (next != CRACKED) Cracked.unlisten(crUpdate);
         View in = pages[next];
         View out = page >= 0 ? pages[page] : null;
