@@ -28,7 +28,8 @@ import dev.peanuts.ui.GameStats;
 
 /**
  * The quick menu's Peanuts tab: what only Peanuts does, for the running game. From the top: this session (time, frame rate, power, battery and time left,
- * the SoC, the peanuts cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, Save guard (beta), Smoother next
+ * the SoC, the peanuts cracked), Battery target (three profiles and a play-time goal, Power), the bottom screen chosen live, the companion's OLED protection
+ * (while a companion has a screen of its own), Save guard (beta), Smoother next
  * start (experimental, ShaderWatch) and the session report with Export and Share (Session). Built as the panel builds its own tabs (headings, notes, short
  * choices, check boxes, sliders), so PanelPolish gives it the menus' look; the session card and the report are its own. Its live lines refresh once a second,
  * only while the tab is in sight. dev.peanuts.app.ModsPanel puts it first on the rail and hands it the panel's box (InGamePeanuts.build).
@@ -110,6 +111,17 @@ public final class PeanutsTab extends LinearLayout {
             page.setOnCheckedChangeListener((gr, id) -> dev.peanuts.ui.GameScreen.page(a, pages[id - 7200]));
             addView(page);
             addView(note(a, "For this game, at once and at its next starts. Off keeps the bottom screen black, which saves battery."));
+        }
+
+        // OLED protection, while a companion shows on a screen of its own (dev.peanuts.Companion.oledHere): this game's own choice, at once
+        if (dev.peanuts.Companion.oledHere()) {
+            addView(head(a, "OLED protection", null));
+            CheckBox oled = new CheckBox(a);
+            oled.setText("Black after a minute without a touch");
+            oled.setChecked(dev.peanuts.Companion.oled(a));
+            addView(oled);
+            oled.setOnCheckedChangeListener((b, on) -> dev.peanuts.Companion.oled(a, on));
+            addView(note(a, "The companion's screen goes black after a minute without a touch on it, and a tap brings it back. For this game, at once and at its next starts."));
         }
 
         // Save guard (beta)

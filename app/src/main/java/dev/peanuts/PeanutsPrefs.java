@@ -229,6 +229,19 @@ public final class PeanutsPrefs {
     public static boolean companionBrightness(Context c) { return of(c).getBoolean("companion_brightness", false); }
     public static void companionBrightness(Context c, boolean on) { of(c).edit().putBoolean("companion_brightness", on).apply(); }
 
+    /** Settings › Screens › OLED protection (CompanionPage, CompanionIdle): on, a companion on a screen of its own goes black after a minute without a touch on
+     *  it, and a tap brings it back. On by default on the AYN Thor, off on any other device (CompanionIdle.onByDefault) */
+    public static boolean companionOled(Context c) { return of(c).getBoolean("companion_oled", CompanionIdle.onByDefault(android.os.Build.MANUFACTURER, android.os.Build.MODEL)); }
+    public static void companionOled(Context c, boolean on) { of(c).edit().putBoolean("companion_oled", on).apply(); }
+    /** OLED protection for one game: its own choice (the in-game menu's Peanuts tab, in the game's prefs file, which its process writes, as gamePage), else the
+     *  setting above. titleId null: the setting */
+    public static boolean companionOled(Context c, String titleId) {
+        SharedPreferences p = c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE);
+        String k = "oled_" + titleId;
+        return titleId != null && p.contains(k) ? p.getBoolean(k, true) : companionOled(c);
+    }
+    public static void companionOled(Context c, String titleId, boolean on) { c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE).edit().putBoolean("oled_" + titleId, on).apply(); }
+
     /** Settings > Library > Bottom screen, on by default */
     public static boolean bottomScreen(Context c) { return of(c).getBoolean("bottom_screen", true); }
     public static void bottomScreen(Context c, boolean on) { of(c).edit().putBoolean("bottom_screen", on).apply(); }

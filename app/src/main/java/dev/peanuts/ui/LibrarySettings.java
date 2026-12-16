@@ -157,6 +157,12 @@ public final class LibrarySettings {
                     .toggle(a, PeanutsPrefs.companionBrightness(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.companionBrightness(a, on); });
             bright.view.setOnClickListener(v -> bright.toggle.toggle());
             card.addView(bright.view);
+            // OLED protection: on by default on the AYN Thor, off elsewhere; on, a companion on a screen of its own goes black after a minute without a touch
+            // (dev.peanuts.CompanionIdle). The in-game menu's Peanuts tab keeps a game's own choice
+            PUi.Setting oled = new PUi.Setting(a, "", "OLED protection", null).value("The companion's screen goes black after a minute without a touch")
+                    .toggle(a, PeanutsPrefs.companionOled(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.companionOled(a, on); });
+            oled.view.setOnClickListener(v -> oled.toggle.toggle());
+            card.addView(oled.view);
         }
         // Companion on a TV (#1087): while a game plays on this device, a connected TV or monitor shows its companion (dev.peanuts.Companion.companionDisplay).
         // No emoji: its tile is Peanuts' "tv-companion" icon, "tv" while it is off (SettingsSections)

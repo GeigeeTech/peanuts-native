@@ -600,6 +600,17 @@ public final class Companion {
         return game == decidingGame && allowed && !stopped && !away && shown == null && !(screenUp && screenPage) && !Screens.onTv(game) && !hasSecondDisplay(game);
     }
 
+    /** The in-game menu's OLED protection switch (dev.peanuts.ingame.PeanutsTab): shown while a companion has a screen of its own (CompanionPage.oledHere), on
+     *  or off for the running game (PeanutsPrefs.companionOled with its title ID), and turned at once on the pages that show (CompanionPage.oledChanged) */
+    public static boolean oledHere() { return CompanionPage.oledHere(); }
+    public static boolean oled(android.content.Context c) { return PeanutsPrefs.companionOled(c, runningTitleId()); }
+    public static void oled(android.content.Context c, boolean on) {
+        String id = runningTitleId();
+        if (id == null) return;
+        PeanutsPrefs.companionOled(c, id, on);
+        CompanionPage.oledChanged(c);
+    }
+
     public static boolean inMenu(Activity game) {
         String id = titleId(game);
         return !hasSecondDisplay(game) && !CompanionSection.secondScreen(game, id).equals(CompanionSection.OFF) && companionInstalled(game, id);

@@ -53,6 +53,8 @@ public final class SettingsSectionsJvmTest {
         eq("screens/Second screen", SettingsSections.place("Swap screens", "Library"));
         eq("screens/Second screen", SettingsSections.place("Match main screen brightness", "Library"));   // #1666
         eq("sun", SettingsSections.place("Match main screen brightness", "Library").icon);
+        eq("screens/Second screen", SettingsSections.place("OLED protection", "Library"));   // OLED protection for the companion's own screen
+        eq("sleep", SettingsSections.place("OLED protection", "Library").icon);
         eq("screens/Display", SettingsSections.place("Keep the screen on while preparing", "System"));
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
         eq("users/Users", SettingsSections.place("Users", "System"));

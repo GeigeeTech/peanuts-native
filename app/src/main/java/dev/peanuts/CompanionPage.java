@@ -51,14 +51,29 @@ final class CompanionPage {
     private final Window window;
     private final boolean beside;
 
+    private final boolean ownScreen;
+
+    // OLED protection (CompanionIdle; Settings › Screens › OLED protection, on by default on the AYN Thor, and the game's own choice in the in-game menu):
+    // idle null when the page has no screen of its own; oled whether it protects now (oledChanged turns it while the game runs)
+    private CompanionIdle idle;
+    private boolean oled;
+    private FrameLayout cover;    // black, over the page
+    private TextView coverText;   // the line on it
+    private CompanionRing ring;   // the ring after the line
+
     CompanionPage(Context context, Window window, String gameName) { this(context, window, gameName, false); }
 
     /** beside: in the game's own window (CompanionBeside): no window of its own to set up, and the page in a SurfaceView, so a new frame of the page does not
      *  make the game's window draw again (peanuts-docs/reference/frame-rate.md, the overlay as views over the game's SurfaceView) */
-    CompanionPage(Context context, Window window, String gameName, boolean beside) {
+    CompanionPage(Context context, Window window, String gameName, boolean beside) { this(context, window, gameName, beside, false); }
+
+    /** ownScreen: the page has a screen to itself (CompanionPresentation on the second display, CompanionScreen on the built-in one), where OLED
+     *  protection can black it out. Not over the game (CompanionDialog, opened on purpose) nor beside it (the game's own screen, and a SurfaceView no view covers) */
+    CompanionPage(Context context, Window window, String gameName, boolean beside, boolean ownScreen) {
         this.context = context;
         this.window = beside ? null : window;
         this.beside = beside;
+        this.ownScreen = ownScreen && !beside && window != null;
         this.gameName = gameName == null ? "" : gameName;
     }
 
@@ -104,7 +119,97 @@ final class CompanionPage {
         values.setGravity(Gravity.START);
         textRoot.addView(values);
         root.addView(textRoot, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (ownScreen) {   // made also while it is off, so the in-game menu can turn it on (oledChanged)
+            idle = new CompanionIdle(android.os.SystemClock.elapsedRealtime());
+            oled = PeanutsPrefs.companionOled(getContext(), Companion.runningTitleId());
+            root.addView(makeCover(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
         return root;
+    }
+
+    // ---- OLED protection (CompanionIdle): black after a minute without a touch on the page, then rounds of a line and a ring, a tap brings the page back ----
+
+    private boolean covered() { return idle != null && idle.covered(); }
+
+    /** The black cover (pure black: the panel's pixels off), its line and its ring, both in the centre, gone until the page has waited a minute. It takes the
+     *  whole gesture of the tap that wakes the page */
+    private View makeCover() {
+        cover = new FrameLayout(getContext());
+        cover.setBackgroundColor(0xFF000000);
+        cover.setVisibility(View.GONE);
+        coverText = new TextView(getContext());
+        coverText.setText(CompanionIdle.TEXT);
+        coverText.setTextColor(0xFFE0E0E0);   // a light grey, easy to read at the screen's own brightness; it shows four seconds a round
+        coverText.setTextSize(16);
+        coverText.setAlpha(0f);
+        coverText.setGravity(Gravity.CENTER);
+        cover.addView(coverText, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        ring = new CompanionRing(getContext());
+        ring.setAlpha(0f);
+        int size = Math.round(CompanionRing.SIZE_DP * getContext().getResources().getDisplayMetrics().density);
+        cover.addView(ring, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        cover.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if ((a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) && idle.touched(android.os.SystemClock.elapsedRealtime())) uncover();
+            return true;   // nothing under the cover gets this gesture
+        });
+        return cover;
+    }
+
+    /** Each frame of the page: covers it after the wait, then fades the cover in, and the line and the ring in and out, round after round */
+    private void protect() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean was = idle.covered();
+        if (!idle.tick(now)) return;
+        if (!was) {
+            cover.setAlpha(0f);
+            coverText.setAlpha(0f);
+            ring.setAlpha(0f);
+            cover.setVisibility(View.VISIBLE);
+            android.util.Log.i("peanuts", "companion: OLED protection on after " + CompanionIdle.IDLE_MS / 1000 + " s without a touch");
+        }
+        long since = idle.coveredFor(now);
+        boolean fades = android.animation.ValueAnimator.areAnimatorsEnabled();
+        cover.setAlpha(CompanionIdle.coverAlpha(since, fades));
+        coverText.setAlpha(CompanionIdle.textAlpha(since, fades));
+        float ra = CompanionIdle.ringAlpha(since, fades);
+        ring.setAlpha(ra);
+        if (ra > 0f) ring.at(CompanionIdle.ringMs(since));
+    }
+
+    /** The pages that show now (start to stop): the in-game menu's OLED protection reaches them at once (oledChanged) */
+    private static final java.util.List<CompanionPage> live = new java.util.ArrayList<>();
+
+    /** Whether a companion shows on a screen of its own now, where OLED protection works (the in-game menu shows its switch then). The UI thread */
+    static boolean oledHere() {
+        for (CompanionPage p : live) if (p.idle != null) return true;
+        return false;
+    }
+
+    /** The game's OLED protection was turned in the in-game menu: each page on a screen of its own follows it now. Off while the screen is black brings the
+     *  page back; on starts the minute from now. The UI thread */
+    static void oledChanged(Context c) {
+        boolean on = PeanutsPrefs.companionOled(c, Companion.runningTitleId());
+        for (CompanionPage p : live) {
+            if (p.idle == null || p.oled == on) continue;
+            p.oled = on;
+            boolean was = p.idle.covered();
+            p.idle.reset(android.os.SystemClock.elapsedRealtime());
+            if (was) p.uncover("the in-game menu");
+            android.util.Log.i("peanuts", "companion: OLED protection turned " + (on ? "on" : "off") + " in the in-game menu");
+        }
+    }
+
+    /** The page back: the cover fades away and the page's current frame is asked for (the ones held back were not copied). The brightness was never changed:
+     *  an OLED panel's black pixels are off at any brightness, and a lower one only made the line hard to read (seen on the AYN Thor, 2026-12-16) */
+    private void uncover() { uncover("a tap"); }
+
+    private void uncover(String why) {
+        try { Bridge.frameAgain(); } catch (UnsatisfiedLinkError ignored) { }
+        boolean fades = android.animation.ValueAnimator.areAnimatorsEnabled();
+        cover.animate().cancel();
+        cover.animate().alpha(0f).setDuration(fades ? 200 : 0).withEndAction(() -> { if (!covered()) cover.setVisibility(View.GONE); }).start();
+        android.util.Log.i("peanuts", "companion: OLED protection off (" + why + ")");
     }
 
     /** How many pages show now: over the game and beside it at once, the runtime is told "not shown" only when the last one goes */
@@ -112,11 +217,16 @@ final class CompanionPage {
     private boolean started;
 
     void start() {
-        if (!started) { started = true; if (showing++ == 0) { try { Bridge.present(true); } catch (UnsatisfiedLinkError ignored) { } } }
+        if (!started) { started = true; live.add(this); if (showing++ == 0) { try { Bridge.present(true); } catch (UnsatisfiedLinkError ignored) { } } }
+        if (idle != null) {   // shown again (the game back from the background): the page, not the black screen, and a minute from now
+            boolean was = idle.covered();
+            idle.reset(android.os.SystemClock.elapsedRealtime());
+            if (was) uncover();
+        }
         poll();
     }
     void stop() {
-        if (started) { started = false; if (--showing == 0) { try { Bridge.present(false); } catch (UnsatisfiedLinkError ignored) { } } }
+        if (started) { started = false; live.remove(this); if (--showing == 0) { try { Bridge.present(false); } catch (UnsatisfiedLinkError ignored) { } } }
         ui.removeCallbacksAndMessages(null);
         if (brightnessObserver != null) { try { getContext().getContentResolver().unregisterContentObserver(brightnessObserver); } catch (RuntimeException ignored) { } brightnessObserver = null; }
     }
@@ -175,9 +285,10 @@ final class CompanionPage {
                 // attached again) stayed black until the companion drew something new, since a frame is handed out once (seen on the AYN Thor, 2026-11-15)
                 try { Bridge.frameAgain(); } catch (UnsatisfiedLinkError ignored) { }
             }
+            if (idle != null && oled) protect();
             boolean fresh;
             try { fresh = Bridge.frame(pixels, w, h); } catch (UnsatisfiedLinkError e) { fresh = false; }
-            if (fresh) { pixels.rewind(); bitmap.copyPixelsFromBuffer(pixels); if (image != null) image.invalidate(); else surface.paint(); }
+            if (fresh && !covered()) { pixels.rewind(); bitmap.copyPixelsFromBuffer(pixels); if (image != null) image.invalidate(); else surface.paint(); }   // covered: not drawn (uncover asks for the frame again)
             crt();
             if (page.getVisibility() != View.VISIBLE) { page.setVisibility(View.VISIBLE); textRoot.setVisibility(View.GONE); }
             pollHaptic();
@@ -203,9 +314,10 @@ final class CompanionPage {
 
     /** A touch on the page view, in the view's pixels: the runtime knows the view's size (tellPanel) and maps them to its page itself */
     private boolean onPageTouch(View v, MotionEvent e) {
+        int action = e.getActionMasked();
+        if (idle != null && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) idle.touched(android.os.SystemClock.elapsedRealtime());   // OLED protection: the minute starts over
         tellPanel();
         if (!panelSet) return false;
-        int action = e.getActionMasked();
         boolean down = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_MOVE;
         boolean up = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_CANCEL;
         if (!down && !up) return true;
