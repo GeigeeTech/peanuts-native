@@ -57,14 +57,30 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('runOnUiThread', take, 'read and checked off the UI thread')
         page = read('CompanionPage.java')
         self.assertIn('            loadAnimation();\n        }', page, 'only on a screen of its own')
-        load = page[page.index('private void loadAnimation()'):page.index('private void protect()')]
+        self.assertIn('idle.loopMs(info.ms);', page[page.index('private void loadAnimation()'):page.index('private void protect()')], "its play-through is the loop")
+        cover = read('OledCover.java')
+        load = cover[cover.index('public boolean loadAnimation('):]
         self.assertIn('new Thread(', load, 'read off the UI thread')
-        self.assertIn('idle.loopMs(info.ms);', load, "its play-through is the loop")
         self.assertIn('ring.setVisibility(View.GONE);', load, 'in place of the ring')
-        protect = page[page.index('private void protect()'):page.index('/** The pages that show now')]
-        self.assertIn('if (ra > 0f && !animDrawable.isRunning()) animDrawable.start();', protect)
-        self.assertIn('else if (ra == 0f && animDrawable.isRunning()) animDrawable.stop();', protect, 'no work while it does not show')
-        self.assertIn('if (animDrawable != null) animDrawable.stop();', page[page.index('private void uncover(String why)'):], 'stopped when the page comes back')
+        frame = cover[cover.index('public void frame('):cover.index('public void stopAnimation()')]
+        self.assertIn('if (ra > 0f && !animDrawable.isRunning()) animDrawable.start();', frame)
+        self.assertIn('else if (ra == 0f && animDrawable.isRunning()) animDrawable.stop();', frame, 'no work while it does not show')
+        self.assertIn('cover.stopAnimation();', page[page.index('private void uncover(String why)'):], 'stopped when the page comes back')
+
+    def test_preview(self):
+        lib = (PEANUTS / 'ui/LibrarySettings.java').read_text(encoding='utf-8')
+        oled = lib[lib.index('"OLED protection"'):lib.index('// Companion on a TV')]
+        self.assertIn('new PUi.Setting(a, "", "Preview OLED protection", null)', oled)
+        self.assertIn('OledPreview.show(a)', oled)
+        pv = (PEANUTS / 'ui/OledPreview.java').read_text(encoding='utf-8')
+        self.assertIn('new OledCover(a)', pv, "the companion's own black screen")
+        self.assertIn('PeanutsPrefs.companionOledLoops(a)', pv, "Settings' loops")
+        self.assertIn('cover.loadAnimation((name, info) -> idle.loopMs(info.ms));', pv, "Settings' animation, its loop")
+        self.assertIn('cover.frame(idle, idle.coveredFor(now), android.animation.ValueAnimator.areAnimatorsEnabled());', pv)
+        self.assertIn('if (e.getActionMasked() == MotionEvent.ACTION_DOWN) d.dismiss();', pv, 'a tap closes it')
+        self.assertIn('cover.stopAnimation();', pv[pv.index('setOnDismissListener'):], 'nothing plays once closed')
+        self.assertIn('if (!open[0]) return;', pv, 'no frames once closed')
+        self.assertIn('SystemBars.watch(d.getWindow());', pv, 'the bars as every launcher window has them (test_landscape_bars)')
 
     def test_only_a_screen_of_its_own(self):
         self.assertIn('new CompanionPage(getContext(), getWindow(), gameName, false, true)', read('CompanionPresentation.java'))
@@ -84,17 +100,21 @@ class Wiring(unittest.TestCase):
 
     def test_centre_pure_black_white_ring(self):
         page = read('CompanionPage.java')
-        cover = page[page.index('private View makeCover()'):page.index('private void protect()')]
-        self.assertIn('cover.setBackgroundColor(0xFF000000);', cover, "pure black: an OLED panel's pixels are off")
-        self.assertIn('FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));', cover, 'the line in the centre')
-        self.assertIn('new FrameLayout.LayoutParams(size, size, Gravity.CENTER)', cover, 'the ring in the centre')
-        self.assertNotIn('setTranslation', page[page.index('private void protect()'):page.index('/** The pages that show now')], 'nothing moves off the centre')
+        self.assertIn('cover = new OledCover(getContext());', page, "the black screen Settings' preview shows too")
+        cover = read('OledCover.java')
+        self.assertIn('setBackgroundColor(0xFF000000);', cover, "pure black: an OLED panel's pixels are off")
+        self.assertIn('new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)', cover, 'the line in the centre')
+        self.assertIn('new LayoutParams(size, size, Gravity.CENTER)', cover, 'the ring in the centre')
+        self.assertIn('new LayoutParams(box, box, Gravity.CENTER)', cover, 'your animation in the centre')
+        self.assertNotIn('setTranslation', cover, 'nothing moves off the centre')
         ring = read('CompanionRing.java')
         self.assertIn('paint.setColor(0xFFFFFFFF);', ring, 'only white')
         self.assertIn('CompanionIdle.ringArc(ms)', ring)
         self.assertNotIn('Bitmap', ring, 'drawn, no picture')
+        frame = cover[cover.index('public void frame('):cover.index('public void stopAnimation()')]
+        self.assertIn('if (ra > 0f) ring.at(idle.ringMs(since));', frame, 'it is drawn only while it shows')
         protect = page[page.index('private void protect()'):page.index('/** The pages that show now')]
-        self.assertIn('if (ra > 0f) ring.at(idle.ringMs(since));', protect, 'it is drawn only while it shows')
+        self.assertIn('cover.frame(idle, since, android.animation.ValueAnimator.areAnimatorsEnabled());', protect)
 
     def test_wait_and_loops_are_settings(self):
         page = read('CompanionPage.java')
@@ -157,7 +177,7 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (idle != null && oled) protect();', page)
         oled = page[page.index('private void protect()'):page.index('/** How many pages show now')]
         self.assertNotIn('applyBrightness(', oled, "the black screen keeps the screen's brightness: black is off on OLED, and a lower one hid the line")
-        self.assertIn('coverText.setTextColor(0xFFE0E0E0);', page, 'a line easy to read')
+        self.assertIn('text.setTextColor(0xFFE0E0E0);', read('OledCover.java'), 'a line easy to read')
         self.assertNotIn('Bridge.present(false)', page[page.index('private void protect()'):page.index('void start()')], 'the runtime still sees the page shown')
 
 

@@ -172,6 +172,11 @@ public final class LibrarySettings {
             PUi.Setting anim = new PUi.Setting(a, "", "Animation", null).chevron(a).value(OledAnimationUi.label(a));
             anim.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> OledAnimationUi.choose(a, anim)));
             card.addView(anim.view);
+            // A look at OLED protection's black screen now, with the choices above (OledPreview): what the companion shows after its wait
+            PUi.Setting preview = new PUi.Setting(a, "", "Preview OLED protection", null).value("The black screen now, as the companion shows it. Tap to close.")
+                    .chevron(a);
+            preview.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> OledPreview.show(a)));
+            card.addView(preview.view);
         }
         // Companion on a TV (#1087): while a game plays on this device, a connected TV or monitor shows its companion (dev.peanuts.Companion.companionDisplay).
         // No emoji: its tile is Peanuts' "tv-companion" icon, "tv" while it is off (SettingsSections)

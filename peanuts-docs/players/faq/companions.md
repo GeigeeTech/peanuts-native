@@ -264,6 +264,9 @@ you pick in **Black after** (1, 2, 5 or 10 minutes). Each touch on the companion
 - The first tap brings the companion back where it was. That tap presses nothing on the companion's page.
 - Only touches on the companion count. Playing on the controller does not keep it lit.
 
+To see it without waiting, tap Settings › Screens › **Preview OLED protection**: the black screen shows at once on the
+screen you are on, with your Animation loops and Animation. Tap to close it.
+
 It works where the companion has a screen of its own: the second screen, or the main screen with **Swap screens**. A
 companion opened over the game or beside it is not blacked out. These settings apply from the next game start.
 
