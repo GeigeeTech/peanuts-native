@@ -256,6 +256,11 @@ you pick in **Black after** (1, 2, 5 or 10 minutes). Each touch on the companion
 - The screen is pure black, so its pixels are off. "OLED protection. Tap to resume." fades in at the centre, stays
   four seconds and fades out. Then a thin white ring draws itself and clears in about six seconds, once or as many
   times as **Animation loops** says (1, 2, 3 or 5), and the text comes back. This goes on until you tap.
+- In place of the ring you can play your own animated GIF or WebP: Settings › Screens › **Animation**, then
+  **Choose a file…** (up to 10 MB, one for every game). Peanuts keeps a copy, so you can move or delete the file
+  afterwards. A loop is one play of your file; a very short file plays a few times in a loop. Pick one on a black
+  background: Peanuts warns you when most of it is bright, because bright pixels stay lit. **Ring** goes back to the
+  white ring.
 - The first tap brings the companion back where it was. That tap presses nothing on the companion's page.
 - Only touches on the companion count. Playing on the controller does not keep it lit.
 

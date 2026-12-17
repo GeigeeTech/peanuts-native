@@ -60,6 +60,10 @@ final class CompanionPage {
     private FrameLayout cover;    // black, over the page
     private TextView coverText;   // the line on it
     private CompanionRing ring;   // the ring after the line
+    private ImageView anim;       // your own animation in place of the ring (Settings › Screens › Animation), once loaded
+    private android.graphics.drawable.AnimatedImageDrawable animDrawable;
+    /** Your animation's box in the centre: it fits inside, its shape kept */
+    static final int ANIM_DP = 160;
 
     CompanionPage(Context context, Window window, String gameName) { this(context, window, gameName, false); }
 
@@ -124,6 +128,7 @@ final class CompanionPage {
             idle = new CompanionIdle(android.os.SystemClock.elapsedRealtime(), PeanutsPrefs.companionOledMinutes(getContext(), id), PeanutsPrefs.companionOledLoops(getContext(), id));
             oled = PeanutsPrefs.companionOled(getContext(), id);
             root.addView(makeCover(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            loadAnimation();
         }
         return root;
     }
@@ -157,6 +162,41 @@ final class CompanionPage {
         return cover;
     }
 
+    /** Your own animation (OledAnimation), when Settings › Screens › Animation names one: read and made ready off the UI thread, then it takes the ring's
+     *  place and its play-through sets the loop (CompanionIdle.loopMs). A file that is gone or does not play leaves the ring */
+    private void loadAnimation() {
+        String name = PeanutsPrefs.companionOledAnimation(getContext());
+        java.io.File f = new java.io.File(getContext().getFilesDir(), OledAnimation.FILE);
+        if (name == null || !f.isFile()) return;
+        int box = Math.round(ANIM_DP * getContext().getResources().getDisplayMetrics().density);
+        new Thread(() -> {
+            try {
+                OledAnimation.Info info = OledAnimation.read(java.nio.file.Files.readAllBytes(f.toPath()));
+                android.graphics.drawable.Drawable d = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(f), (dec, inf, src) -> {
+                    int w = inf.getSize().getWidth(), h = inf.getSize().getHeight(), big = Math.max(w, h);
+                    if (big > box) dec.setTargetSize(Math.max(1, w * box / big), Math.max(1, h * box / big));   // no bigger than it shows: less memory
+                });
+                if (info == null || !(d instanceof android.graphics.drawable.AnimatedImageDrawable)) { android.util.Log.w("peanuts", "companion: OLED protection's animation does not play: the ring"); return; }
+                android.graphics.drawable.AnimatedImageDrawable ad = (android.graphics.drawable.AnimatedImageDrawable) d;
+                ad.setRepeatCount(android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE);
+                ui.post(() -> {
+                    if (cover == null || idle == null) return;
+                    anim = new ImageView(getContext());
+                    anim.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    anim.setImageDrawable(ad);
+                    anim.setAlpha(0f);
+                    cover.addView(anim, new FrameLayout.LayoutParams(box, box, Gravity.CENTER));
+                    ring.setVisibility(View.GONE);
+                    animDrawable = ad;
+                    idle.loopMs(info.ms);
+                    android.util.Log.i("peanuts", "companion: OLED protection plays " + name + " (" + info.frames + " frames, " + info.ms + " ms, " + idle.loopMs() + " ms a loop)");
+                });
+            } catch (java.io.IOException | RuntimeException e) {
+                android.util.Log.w("peanuts", "companion: OLED protection's animation could not be read (" + e + "): the ring");
+            }
+        }, "oled-animation").start();
+    }
+
     /** Each frame of the page: covers it after the wait, then fades the cover in, and the line and the ring in and out, round after round */
     private void protect() {
         long now = android.os.SystemClock.elapsedRealtime();
@@ -166,14 +206,21 @@ final class CompanionPage {
             cover.setAlpha(0f);
             coverText.setAlpha(0f);
             ring.setAlpha(0f);
+            if (anim != null) anim.setAlpha(0f);
             cover.setVisibility(View.VISIBLE);
-            android.util.Log.i("peanuts", "companion: OLED protection on after " + idle.idleMs() / 1000 + " s without a touch (" + idle.loops() + " ring loops a round)");
+            android.util.Log.i("peanuts", "companion: OLED protection on after " + idle.idleMs() / 1000 + " s without a touch (" + idle.loops() + " loops a round)");
         }
         long since = idle.coveredFor(now);
         boolean fades = android.animation.ValueAnimator.areAnimatorsEnabled();
         cover.setAlpha(CompanionIdle.coverAlpha(since, fades));
         coverText.setAlpha(idle.textAlpha(since, fades));
         float ra = idle.ringAlpha(since, fades);
+        if (animDrawable != null) {   // your animation: it plays from its start while it shows, and stops (no work) while it does not
+            anim.setAlpha(ra);
+            if (ra > 0f && !animDrawable.isRunning()) animDrawable.start();
+            else if (ra == 0f && animDrawable.isRunning()) animDrawable.stop();
+            return;
+        }
         ring.setAlpha(ra);
         if (ra > 0f) ring.at(idle.ringMs(since));
     }
@@ -202,7 +249,7 @@ final class CompanionPage {
             p.idle.reset(android.os.SystemClock.elapsedRealtime());
             if (was) p.uncover("the in-game menu");
             android.util.Log.i("peanuts", "companion: OLED protection " + (on ? "on" : "off") + " in the in-game menu, black after " + p.idle.idleMs() / 1000
-                    + " s without a touch (" + p.idle.loops() + " ring loops a round)");
+                    + " s without a touch (" + p.idle.loops() + " loops a round)");
         }
     }
 
@@ -213,6 +260,7 @@ final class CompanionPage {
     private void uncover(String why) {
         try { Bridge.frameAgain(); } catch (UnsatisfiedLinkError ignored) { }
         boolean fades = android.animation.ValueAnimator.areAnimatorsEnabled();
+        if (animDrawable != null) animDrawable.stop();
         cover.animate().cancel();
         cover.animate().alpha(0f).setDuration(fades ? 200 : 0).withEndAction(() -> { if (!covered()) cover.setVisibility(View.GONE); }).start();
         android.util.Log.i("peanuts", "companion: OLED protection off (" + why + ")");

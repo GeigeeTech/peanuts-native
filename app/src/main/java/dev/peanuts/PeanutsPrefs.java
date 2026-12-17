@@ -261,6 +261,13 @@ public final class PeanutsPrefs {
         return titleId != null && p.contains(k) ? CompanionIdle.loops(p.getInt(k, 0)) : companionOledLoops(c);
     }
     public static void companionOledLoops(Context c, String titleId, int loops) { c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE).edit().putInt("oled_loops_" + titleId, CompanionIdle.loops(loops)).apply(); }
+    /** Settings › Screens › Animation: the name of your own animation file (OledAnimation, copied to OledAnimation.FILE), one for every game; null: the ring
+     *  (the default). The companion plays the copy only while this names one (CompanionPage.loadAnimation) */
+    public static String companionOledAnimation(Context c) { return of(c).getString("companion_oled_animation", null); }
+    public static void companionOledAnimation(Context c, String name) {
+        if (name == null) of(c).edit().remove("companion_oled_animation").commit();
+        else of(c).edit().putString("companion_oled_animation", name).commit();   // at once: a game may start next
+    }
 
     /** Settings > Library > Bottom screen, on by default */
     public static boolean bottomScreen(Context c) { return of(c).getBoolean("bottom_screen", true); }

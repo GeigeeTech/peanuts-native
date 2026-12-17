@@ -57,6 +57,7 @@ public final class SettingsSectionsJvmTest {
         eq("sleep", SettingsSections.place("OLED protection", "Library").icon);
         eq("screens/Second screen", SettingsSections.place("Black after", "Library"));   // OLED protection's own choices, beside it
         eq("screens/Second screen", SettingsSections.place("Animation loops", "Library"));
+        eq("screens/Second screen", SettingsSections.place("Animation", "Library"));
         eq("screens/Display", SettingsSections.place("Keep the screen on while preparing", "System"));
         // PEANUTS: the Xbox button label swap row is removed (owner 2026-11-26)
         eq("users/Users", SettingsSections.place("Users", "System"));

@@ -184,6 +184,27 @@ public final class CompanionIdleJvmTest {
         yes(!s.tick(1_000 + 59_999), "the new wait from the reset");
         yes(s.tick(1_000 + 60_000), "black after the new wait");
 
+        // Your own animation: one loop is the file played through, again up to 2 s at least, 30 s at most; an unknown length is the ring's
+        eq(CompanionIdle.RING_MS, new CompanionIdle(0).loopMs());
+        eq(CompanionIdle.RING_MS, CompanionIdle.fileLoopMs(0));
+        eq(2_400L, CompanionIdle.fileLoopMs(2_400));
+        eq(2_000L, CompanionIdle.fileLoopMs(2_000));
+        eq(2_100L, CompanionIdle.fileLoopMs(700));   // three plays of 0.7 s
+        eq(2_000L, CompanionIdle.fileLoopMs(100));
+        eq(30_000L, CompanionIdle.fileLoopMs(45_000));
+        CompanionIdle file = new CompanionIdle(0, 1, 3);
+        file.loopMs(2_400);
+        eq(text + 3 * 2_400L, file.cycleMs());
+        long s0 = f + text;
+        eq(0L, file.ringMs(s0));
+        eq(0L, file.ringMs(s0 + 2_400));   // each loop starts the file again
+        eq(1_000L, file.ringMs(s0 + 2 * 2_400 + 1_000));
+        eq(1f, file.ringAlpha(s0 + 2_400, true));
+        eq(0f, file.ringAlpha(s0 + 3 * 2_400, true));
+        eq(1f, file.textAlpha(s0 + 3 * 2_400 + tf, true));   // then the line
+        file.set(2, 1);
+        eq(2_400L, file.loopMs());   // the in-game menu's choices keep the file's loop
+
         System.out.println("ok " + n);
     }
 }

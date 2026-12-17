@@ -76,7 +76,7 @@ public final class SettingsSections {
             new Section("screens", "Screens", "companion", "What each screen shows, where the companion goes, and when the screen stays on.",
                     new Group("Second screen", r("Bottom screen", "companion"), r("Games without a companion", "screens-cover"), r("Swap screens", "swap-off"),
                             r("Match main screen brightness", "sun"), r("OLED protection", "sleep"), r("Black after", "clock"),
-                            r("Animation loops", "motion")),
+                            r("Animation loops", "motion"), r("Animation", "picture")),
                     new Group("Companion", r("Companion beside the game", "beside"), r("Companion on a TV", "tv-companion"), r("Dual-screen companions", "companion")),
                     new Group("TV", r("TV and monitors", "tv")),
                     new Group("Display", r("Screen rotation", "screen-landscape"), r("Keep the screen on while preparing", "awake"))),

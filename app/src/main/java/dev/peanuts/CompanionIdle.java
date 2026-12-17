@@ -26,9 +26,13 @@ public final class CompanionIdle {
     /** The line's whole showing, fades included */
     public static final long TEXT_MS = TEXT_FADE_MS + TEXT_HOLD_MS + TEXT_FADE_MS;
     public static final String TEXT = "OLED protection. Tap to resume.";
+    /** Your own animation (Settings › Screens › Animation, OledAnimation) in place of the ring: one loop is the file played through, again until it is at
+     *  least MIN_LOOP_MS (a short spinner is not a flash), and no more than MAX_LOOP_MS (a long clip is cut there, under the fade) */
+    public static final long MIN_LOOP_MS = 2_000L, MAX_LOOP_MS = 30_000L;
 
     private long idleMs;
     private int loops;
+    private long loopMs = RING_MS;   // one loop of the animation: the ring's, or your file's (loopMs)
     private long touchedAt;
     private long coveredAt = -1;
 
@@ -80,6 +84,20 @@ public final class CompanionIdle {
 
     public int loops() { return loops; }
 
+    /** One loop of the animation: the ring's ({@link #RING_MS}) unless {@link #loopMs(long)} set your file's */
+    public long loopMs() { return loopMs; }
+
+    /** Your animation's own length (OledAnimation.Info.ms) as one loop ({@link #fileLoopMs}); 0 or less: the ring's */
+    public void loopMs(long fileMs) { loopMs = fileLoopMs(fileMs); }
+
+    /** One loop for a file that plays fileMs: played through as many times as it takes to reach {@link #MIN_LOOP_MS}, at most {@link #MAX_LOOP_MS};
+     *  an unknown length (0 or less) is the ring's */
+    public static long fileLoopMs(long fileMs) {
+        if (fileMs <= 0) return RING_MS;
+        long times = (MIN_LOOP_MS + fileMs - 1) / fileMs;
+        return Math.min(MAX_LOOP_MS, fileMs * Math.max(1, times));
+    }
+
     /** The page is shown again (its window made or started again): uncovered, and the wait starts over */
     public void reset(long now) { touchedAt = now; coveredAt = -1; }
 
@@ -110,7 +128,7 @@ public final class CompanionIdle {
     }
 
     /** One round: the line, then the ring's loops; then the line again */
-    public long cycleMs() { return TEXT_MS + RING_MS * loops; }
+    public long cycleMs() { return TEXT_MS + loopMs * loops; }
 
     /** How far into its round this is, -1 before the first */
     public long phase(long since) { return since < COVER_FADE_MS ? -1 : (since - COVER_FADE_MS) % cycleMs(); }
@@ -127,13 +145,13 @@ public final class CompanionIdle {
     public float ringAlpha(long since, boolean fades) {
         long t = phase(since) - TEXT_MS;
         if (since < COVER_FADE_MS || t < 0 || !fades) return 0f;
-        return fade(t, RING_MS * loops, RING_FADE_MS);
+        return fade(t, loopMs * loops, RING_FADE_MS);
     }
 
-    /** How long the ring has shown in its loop now (its drawing's clock, {@link #ringArc}), -1 while it does not show */
+    /** How long the animation has shown in its loop now (the ring's drawing's clock, {@link #ringArc}), -1 while it does not show */
     public long ringMs(long since) {
         long t = phase(since) - TEXT_MS;
-        return since < COVER_FADE_MS || t < 0 ? -1 : t % RING_MS;
+        return since < COVER_FADE_MS || t < 0 ? -1 : t % loopMs;
     }
 
     /** The ring's arc ms into a loop, in degrees clockwise from the top: {start, sweep}. The first half it draws itself from the top round to a full

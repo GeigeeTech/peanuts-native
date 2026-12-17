@@ -27,10 +27,44 @@ class Jvm(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertRegex(r.stdout, r'^ok \d+')
 
+    def test_animation_jvm(self):
+        with tempfile.TemporaryDirectory(prefix='oledanimation_') as t:
+            subprocess.run(['javac', '-encoding', 'UTF-8', '-Xlint:all', '-Werror', '-d', t, str(PEANUTS / 'OledAnimation.java'),
+                            str(APP / 'jvmtest/java/dev/peanuts/OledAnimationJvmTest.java')], check=True)
+            r = subprocess.run(['java', '-cp', t, 'dev.peanuts.OledAnimationJvmTest'], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertRegex(r.stdout, r'^ok \d+')
+
 
 class Wiring(unittest.TestCase):
     def test_pure_java(self):
         self.assertNotIn('import android', read('CompanionIdle.java'), 'the JVM test compiles it without Android')
+        self.assertNotIn('android.', read('OledAnimation.java'), 'the JVM test compiles it without Android')
+
+    def test_your_own_animation(self):
+        lib = (PEANUTS / 'ui/LibrarySettings.java').read_text(encoding='utf-8')
+        oled = lib[lib.index('"OLED protection"'):lib.index('// Companion on a TV')]
+        self.assertIn('new PUi.Setting(a, "", "Animation", null).chevron(a).value(OledAnimationUi.label(a));', oled, 'with Black after and Animation loops')
+        self.assertIn('if (OledAnimationUi.result(a, request, result, data)) return true;', lib, "the picker's answer")
+        ui = (PEANUTS / 'ui/OledAnimationUi.java').read_text(encoding='utf-8')
+        self.assertIn('public static final int REQ_FILE = 96;', ui)
+        self.assertIn('new String[] {"image/gif", "image/webp"}', ui, 'animated GIF and WebP')
+        take = ui[ui.index('private static String[] take('):ui.index('private static byte[] readAtMost(')]
+        for check in ('b.length > OledAnimation.MAX_BYTES', '!info.animated()', '!(d instanceof AnimatedImageDrawable)', 'lit > OledAnimation.LIT_WARN'):
+            self.assertIn(check, take)
+        self.assertLess(take.index('!(d instanceof AnimatedImageDrawable)'), take.index('PeanutsPrefs.companionOledAnimation(c, name);'), 'kept only once Android plays it')
+        self.assertLess(take.index('tmp.renameTo(f)'), take.index('PeanutsPrefs.companionOledAnimation(c, name);'), 'the copy is whole before the setting names it')
+        self.assertNotIn('runOnUiThread', take, 'read and checked off the UI thread')
+        page = read('CompanionPage.java')
+        self.assertIn('            loadAnimation();\n        }', page, 'only on a screen of its own')
+        load = page[page.index('private void loadAnimation()'):page.index('private void protect()')]
+        self.assertIn('new Thread(', load, 'read off the UI thread')
+        self.assertIn('idle.loopMs(info.ms);', load, "its play-through is the loop")
+        self.assertIn('ring.setVisibility(View.GONE);', load, 'in place of the ring')
+        protect = page[page.index('private void protect()'):page.index('/** The pages that show now')]
+        self.assertIn('if (ra > 0f && !animDrawable.isRunning()) animDrawable.start();', protect)
+        self.assertIn('else if (ra == 0f && animDrawable.isRunning()) animDrawable.stop();', protect, 'no work while it does not show')
+        self.assertIn('if (animDrawable != null) animDrawable.stop();', page[page.index('private void uncover(String why)'):], 'stopped when the page comes back')
 
     def test_only_a_screen_of_its_own(self):
         self.assertIn('new CompanionPage(getContext(), getWindow(), gameName, false, true)', read('CompanionPresentation.java'))

@@ -168,6 +168,10 @@ public final class LibrarySettings {
                     PeanutsPrefs.companionOledMinutes(a), m -> PeanutsPrefs.companionOledMinutes(a, m));
             numberRow(a, card, "Animation loops", dev.peanuts.CompanionIdle.LOOPS, n -> dev.peanuts.CompanionIdle.loopsLabel(n) + ", then the text",
                     PeanutsPrefs.companionOledLoops(a), n -> PeanutsPrefs.companionOledLoops(a, n));
+            // OLED protection's animation (dev.peanuts.OledAnimation): the ring, or your own animated GIF or WebP, one for every game (OledAnimationUi)
+            PUi.Setting anim = new PUi.Setting(a, "", "Animation", null).chevron(a).value(OledAnimationUi.label(a));
+            anim.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> OledAnimationUi.choose(a, anim)));
+            card.addView(anim.view);
         }
         // Companion on a TV (#1087): while a game plays on this device, a connected TV or monitor shows its companion (dev.peanuts.Companion.companionDisplay).
         // No emoji: its tile is Peanuts' "tv-companion" icon, "tv" while it is off (SettingsSections)
@@ -461,6 +465,7 @@ public final class LibrarySettings {
         if (GamePictures.result(a, request, result, data)) return true;   // Game options › Pictures: a game's cover or banner (88, 89)
         if (dev.peanuts.app.CheatsBridge.result(a, request, result, data)) return true;   // Game settings › Cheat files: a cheat file, a folder, an export (83 to 86)
         if (dev.peanuts.amiibo.AmiiboPage.result(a, request, result, data)) return true;   // the game page's amiibo Import (94, 95)
+        if (OledAnimationUi.result(a, request, result, data)) return true;   // Screens › Animation: OLED protection's own GIF or WebP (96)
         dev.peanuts.folders.FolderKind kind = dev.peanuts.folders.FolderKinds.ofRequest(request);   // a game, update and DLC, build, frontend pictures or Frontend folder (LibraryFolders)
         if (kind != null) {
             boolean none = result != Activity.RESULT_OK || data == null || data.getData() == null;
