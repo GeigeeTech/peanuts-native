@@ -250,20 +250,21 @@ next four-finger tap shows it again. When nothing of the app's is there, the tap
 
 Yes, with Settings › Screens › **OLED protection** (on a device with a second screen: on by default on the AYN Thor, off
 on other devices). A companion's page can stay still for a long time while you play on the controller, which can mark an
-OLED panel. With the setting on, the companion's screen goes black after a minute without a touch on it:
+OLED panel. With the setting on, the companion's screen goes black after a minute without a touch on it, or the time
+you pick in **Black after** (1, 2, 5 or 10 minutes). Each touch on the companion starts the wait over.
 
 - The screen is pure black, so its pixels are off. "OLED protection. Tap to resume." fades in at the centre, stays
-  four seconds and fades out. Then a thin white ring draws itself and clears in about six seconds, and the text comes
-  back. This goes on until you tap.
+  four seconds and fades out. Then a thin white ring draws itself and clears in about six seconds, once or as many
+  times as **Animation loops** says (1, 2, 3 or 5), and the text comes back. This goes on until you tap.
 - The first tap brings the companion back where it was. That tap presses nothing on the companion's page.
 - Only touches on the companion count. Playing on the controller does not keep it lit.
 
 It works where the companion has a screen of its own: the second screen, or the main screen with **Swap screens**. A
-companion opened over the game or beside it is not blacked out. The setting applies from the next game start.
+companion opened over the game or beside it is not blacked out. These settings apply from the next game start.
 
-To turn it off or on for one game while you play, open the in-game menu's **Peanuts** tab: **OLED protection** shows
-there while the companion is on a screen of its own. It changes at once, and that game keeps the choice at its next
-starts.
+To change it for one game while you play, open the in-game menu's **Display** tab. When the game's companion has a
+screen of its own, **OLED protection** there has three choices for that game: **On**, **Black after** (1, 2, 5 or 10
+minutes) and **Animation loops** (1, 2, 3 or 5). They change at once, and that game keeps them at its next starts.
 
 ## When it does not work
 

@@ -120,8 +120,9 @@ final class CompanionPage {
         textRoot.addView(values);
         root.addView(textRoot, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (ownScreen) {   // made also while it is off, so the in-game menu can turn it on (oledChanged)
-            idle = new CompanionIdle(android.os.SystemClock.elapsedRealtime());
-            oled = PeanutsPrefs.companionOled(getContext(), Companion.runningTitleId());
+            String id = Companion.runningTitleId();
+            idle = new CompanionIdle(android.os.SystemClock.elapsedRealtime(), PeanutsPrefs.companionOledMinutes(getContext(), id), PeanutsPrefs.companionOledLoops(getContext(), id));
+            oled = PeanutsPrefs.companionOled(getContext(), id);
             root.addView(makeCover(), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         }
         return root;
@@ -166,15 +167,15 @@ final class CompanionPage {
             coverText.setAlpha(0f);
             ring.setAlpha(0f);
             cover.setVisibility(View.VISIBLE);
-            android.util.Log.i("peanuts", "companion: OLED protection on after " + CompanionIdle.IDLE_MS / 1000 + " s without a touch");
+            android.util.Log.i("peanuts", "companion: OLED protection on after " + idle.idleMs() / 1000 + " s without a touch (" + idle.loops() + " ring loops a round)");
         }
         long since = idle.coveredFor(now);
         boolean fades = android.animation.ValueAnimator.areAnimatorsEnabled();
         cover.setAlpha(CompanionIdle.coverAlpha(since, fades));
-        coverText.setAlpha(CompanionIdle.textAlpha(since, fades));
-        float ra = CompanionIdle.ringAlpha(since, fades);
+        coverText.setAlpha(idle.textAlpha(since, fades));
+        float ra = idle.ringAlpha(since, fades);
         ring.setAlpha(ra);
-        if (ra > 0f) ring.at(CompanionIdle.ringMs(since));
+        if (ra > 0f) ring.at(idle.ringMs(since));
     }
 
     /** The pages that show now (start to stop): the in-game menu's OLED protection reaches them at once (oledChanged) */
@@ -186,17 +187,22 @@ final class CompanionPage {
         return false;
     }
 
-    /** The game's OLED protection was turned in the in-game menu: each page on a screen of its own follows it now. Off while the screen is black brings the
-     *  page back; on starts the minute from now. The UI thread */
+    /** The game's OLED protection was changed in the in-game menu (on or off, Black after, Animation loops): each page on a screen of its own follows it now.
+     *  Off while the screen is black brings the page back; any change starts the wait over from now. The UI thread */
     static void oledChanged(Context c) {
-        boolean on = PeanutsPrefs.companionOled(c, Companion.runningTitleId());
+        String id = Companion.runningTitleId();
+        boolean on = PeanutsPrefs.companionOled(c, id);
+        int minutes = PeanutsPrefs.companionOledMinutes(c, id), loops = PeanutsPrefs.companionOledLoops(c, id);
         for (CompanionPage p : live) {
-            if (p.idle == null || p.oled == on) continue;
+            if (p.idle == null) continue;
+            boolean turned = p.oled != on, set = p.idle.set(minutes, loops);
+            if (!turned && !set) continue;
             p.oled = on;
             boolean was = p.idle.covered();
             p.idle.reset(android.os.SystemClock.elapsedRealtime());
             if (was) p.uncover("the in-game menu");
-            android.util.Log.i("peanuts", "companion: OLED protection turned " + (on ? "on" : "off") + " in the in-game menu");
+            android.util.Log.i("peanuts", "companion: OLED protection " + (on ? "on" : "off") + " in the in-game menu, black after " + p.idle.idleMs() / 1000
+                    + " s without a touch (" + p.idle.loops() + " ring loops a round)");
         }
     }
 

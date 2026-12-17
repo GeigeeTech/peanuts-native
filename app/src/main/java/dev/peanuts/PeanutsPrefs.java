@@ -233,7 +233,7 @@ public final class PeanutsPrefs {
      *  it, and a tap brings it back. On by default on the AYN Thor, off on any other device (CompanionIdle.onByDefault) */
     public static boolean companionOled(Context c) { return of(c).getBoolean("companion_oled", CompanionIdle.onByDefault(android.os.Build.MANUFACTURER, android.os.Build.MODEL)); }
     public static void companionOled(Context c, boolean on) { of(c).edit().putBoolean("companion_oled", on).apply(); }
-    /** OLED protection for one game: its own choice (the in-game menu's Peanuts tab, in the game's prefs file, which its process writes, as gamePage), else the
+    /** OLED protection for one game: its own choice (the in-game menu's Display tab, OledRows, in the game's prefs file, which its process writes, as gamePage), else the
      *  setting above. titleId null: the setting */
     public static boolean companionOled(Context c, String titleId) {
         SharedPreferences p = c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE);
@@ -241,6 +241,26 @@ public final class PeanutsPrefs {
         return titleId != null && p.contains(k) ? p.getBoolean(k, true) : companionOled(c);
     }
     public static void companionOled(Context c, String titleId, boolean on) { c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE).edit().putBoolean("oled_" + titleId, on).apply(); }
+    /** Settings › Screens › Black after: OLED protection's wait without a touch on the companion's screen, in minutes (CompanionIdle.MINUTES), 1 by default */
+    public static int companionOledMinutes(Context c) { return CompanionIdle.minutes(of(c).getInt("companion_oled_minutes", CompanionIdle.MINUTES[0])); }
+    public static void companionOledMinutes(Context c, int minutes) { of(c).edit().putInt("companion_oled_minutes", CompanionIdle.minutes(minutes)).apply(); }
+    /** Settings › Screens › Animation loops: how many times OLED protection's ring plays before its line comes back (CompanionIdle.LOOPS), 1 by default */
+    public static int companionOledLoops(Context c) { return CompanionIdle.loops(of(c).getInt("companion_oled_loops", CompanionIdle.LOOPS[0])); }
+    public static void companionOledLoops(Context c, int loops) { of(c).edit().putInt("companion_oled_loops", CompanionIdle.loops(loops)).apply(); }
+    /** Black after and Animation loops for one game: its own choice (the in-game menu's Display tab, OledRows, beside its on or off), else the settings above.
+     *  titleId null: the settings */
+    public static int companionOledMinutes(Context c, String titleId) {
+        SharedPreferences p = c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE);
+        String k = "oled_minutes_" + titleId;
+        return titleId != null && p.contains(k) ? CompanionIdle.minutes(p.getInt(k, 0)) : companionOledMinutes(c);
+    }
+    public static void companionOledMinutes(Context c, String titleId, int minutes) { c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE).edit().putInt("oled_minutes_" + titleId, CompanionIdle.minutes(minutes)).apply(); }
+    public static int companionOledLoops(Context c, String titleId) {
+        SharedPreferences p = c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE);
+        String k = "oled_loops_" + titleId;
+        return titleId != null && p.contains(k) ? CompanionIdle.loops(p.getInt(k, 0)) : companionOledLoops(c);
+    }
+    public static void companionOledLoops(Context c, String titleId, int loops) { c.getSharedPreferences("peanuts_panel", Context.MODE_PRIVATE).edit().putInt("oled_loops_" + titleId, CompanionIdle.loops(loops)).apply(); }
 
     /** Settings > Library > Bottom screen, on by default */
     public static boolean bottomScreen(Context c) { return of(c).getBoolean("bottom_screen", true); }

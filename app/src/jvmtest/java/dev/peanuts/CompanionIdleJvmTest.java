@@ -12,7 +12,8 @@ public final class CompanionIdleJvmTest {
     private static void yes(boolean b, String what) { n++; if (!b) throw new AssertionError(what); }
 
     public static void main(String[] a) {
-        final long t0 = 1_000_000L, idle = CompanionIdle.IDLE_MS;
+        final long t0 = 1_000_000L, idle = new CompanionIdle(t0).idleMs();
+        eq(60_000L, idle);   // a minute by default
 
         // on by default on the AYN Thor only (android.os.Build: MANUFACTURER "AYN", MODEL "AYN Thor" on the device)
         eq(true, CompanionIdle.onByDefault("AYN", "AYN Thor"));
@@ -28,7 +29,6 @@ public final class CompanionIdleJvmTest {
         eq(false, c.tick(t0 + idle - 1));
         eq(true, c.tick(t0 + idle));
         eq(0L, c.coveredFor(t0 + idle));
-        eq(t0 + idle, c.coveredAt());
 
         // a touch at 59 s starts the minute over
         c = new CompanionIdle(t0);
@@ -60,42 +60,44 @@ public final class CompanionIdleJvmTest {
 
         // a round, as the Persona 5 Royal page's: 10,940 ms; the line in 250 ms, held 4 s, out 250 ms, then the ring for 6,440 ms; then the line again
         long f = CompanionIdle.COVER_FADE_MS, tf = CompanionIdle.TEXT_FADE_MS, hold = CompanionIdle.TEXT_HOLD_MS, text = CompanionIdle.TEXT_MS;
-        long rf = CompanionIdle.RING_FADE_MS, ring = CompanionIdle.RING_MS, cycle = CompanionIdle.CYCLE_MS;
+        long rf = CompanionIdle.RING_FADE_MS, ring = CompanionIdle.RING_MS;
+        CompanionIdle r1 = new CompanionIdle(0);   // the defaults: one loop a round
+        long cycle = r1.cycleMs();
         eq(10_940L, cycle);
         eq(4_500L, text);
         eq(cycle, text + ring);
         // the line: none while the cover fades in, then in, held, out
-        eq(0f, CompanionIdle.textAlpha(f - 1, true));
-        eq(-1L, CompanionIdle.phase(f - 1));
-        eq(0L, CompanionIdle.phase(f));
-        eq(0f, CompanionIdle.textAlpha(f, true));
-        eq(0.5f, CompanionIdle.textAlpha(f + tf / 2, true));
-        eq(1f, CompanionIdle.textAlpha(f + tf, true));
-        eq(1f, CompanionIdle.textAlpha(f + tf + hold, true));
-        eq(0.5f, CompanionIdle.textAlpha(f + tf + hold + tf / 2, true));
-        eq(0f, CompanionIdle.textAlpha(f + text, true));
+        eq(0f, r1.textAlpha(f - 1, true));
+        eq(-1L, r1.phase(f - 1));
+        eq(0L, r1.phase(f));
+        eq(0f, r1.textAlpha(f, true));
+        eq(0.5f, r1.textAlpha(f + tf / 2, true));
+        eq(1f, r1.textAlpha(f + tf, true));
+        eq(1f, r1.textAlpha(f + tf + hold, true));
+        eq(0.5f, r1.textAlpha(f + tf + hold + tf / 2, true));
+        eq(0f, r1.textAlpha(f + text, true));
         // the ring: none with the line, then in, drawing and clearing, out, and gone before the line comes back
-        eq(0f, CompanionIdle.ringAlpha(f + text - 1, true));
-        eq(-1L, CompanionIdle.ringMs(f + text - 1));
-        eq(0L, CompanionIdle.ringMs(f + text));
-        eq(0f, CompanionIdle.ringAlpha(f + text, true));
-        eq(0.5f, CompanionIdle.ringAlpha(f + text + rf / 2, true));
-        eq(1f, CompanionIdle.ringAlpha(f + text + ring / 2, true));
-        eq(ring / 2, CompanionIdle.ringMs(f + text + ring / 2));
-        eq(0.5f, CompanionIdle.ringAlpha(f + text + ring - rf / 2, true));
-        yes(CompanionIdle.ringAlpha(f + cycle - 1, true) < 0.01f, "the ring has faded out at the round's end");
+        eq(0f, r1.ringAlpha(f + text - 1, true));
+        eq(-1L, r1.ringMs(f + text - 1));
+        eq(0L, r1.ringMs(f + text));
+        eq(0f, r1.ringAlpha(f + text, true));
+        eq(0.5f, r1.ringAlpha(f + text + rf / 2, true));
+        eq(1f, r1.ringAlpha(f + text + ring / 2, true));
+        eq(ring / 2, r1.ringMs(f + text + ring / 2));
+        eq(0.5f, r1.ringAlpha(f + text + ring - rf / 2, true));
+        yes(r1.ringAlpha(f + cycle - 1, true) < 0.01f, "the ring has faded out at the round's end");
         for (long t = f; t < f + 3 * cycle; t += 7)   // never both at once
-            yes(CompanionIdle.textAlpha(t, true) == 0f || CompanionIdle.ringAlpha(t, true) == 0f, "the line or the ring at " + t);
+            yes(r1.textAlpha(t, true) == 0f || r1.ringAlpha(t, true) == 0f, "the line or the ring at " + t);
         // round after round
-        eq(0L, CompanionIdle.phase(f + cycle));
-        eq(0f, CompanionIdle.ringAlpha(f + cycle, true));
-        eq(1f, CompanionIdle.textAlpha(f + cycle + tf, true));   // the line again
-        eq(1f, CompanionIdle.ringAlpha(f + 2 * cycle + text + ring / 2, true));
+        eq(0L, r1.phase(f + cycle));
+        eq(0f, r1.ringAlpha(f + cycle, true));
+        eq(1f, r1.textAlpha(f + cycle + tf, true));   // the line again
+        eq(1f, r1.ringAlpha(f + 2 * cycle + text + ring / 2, true));
         // without animations the line shows and goes at once for its time, and there is no ring
-        eq(1f, CompanionIdle.textAlpha(f, false));
-        eq(1f, CompanionIdle.textAlpha(f + tf + hold - 1, false));
-        eq(0f, CompanionIdle.textAlpha(f + tf + hold, false));
-        eq(0f, CompanionIdle.ringAlpha(f + text + ring / 2, false));
+        eq(1f, r1.textAlpha(f, false));
+        eq(1f, r1.textAlpha(f + tf + hold - 1, false));
+        eq(0f, r1.textAlpha(f + tf + hold, false));
+        eq(0f, r1.ringAlpha(f + text + ring / 2, false));
 
         // the ring's arc: from nothing at the top, drawn round to a full circle at half time, then its tail follows round until nothing is left
         float[] arc = CompanionIdle.ringArc(0);
@@ -119,6 +121,68 @@ public final class CompanionIdleJvmTest {
         for (long t = ring / 2; t <= ring; t += 10) { float[] r = CompanionIdle.ringArc(t); yes(Math.abs(r[0] + r[1] - 360f) < 0.01f, "its head stays at the top while it clears, at " + t); }
         eq(360f, CompanionIdle.ringArc(ring + 500)[0]);   // past its time: cleared
         eq(0f, CompanionIdle.ringArc(-5)[1]);
+
+        // Black after: 1, 2, 5 or 10 minutes; anything else stored is the default
+        eq("[1, 2, 5, 10]", java.util.Arrays.toString(CompanionIdle.MINUTES));
+        for (int m : CompanionIdle.MINUTES) {
+            long wait = m * 60_000L;
+            CompanionIdle w = new CompanionIdle(t0, m, 1);
+            eq(wait, w.idleMs());
+            eq(false, w.tick(t0 + wait - 1));
+            eq(true, w.tick(t0 + wait));
+            // a touch just before the end starts the whole wait over
+            w = new CompanionIdle(t0, m, 1);
+            eq(false, w.touched(t0 + wait - 1_000));
+            eq(false, w.tick(t0 + wait));
+            eq(false, w.tick(t0 + wait - 1_000 + wait - 1));
+            eq(true, w.tick(t0 + wait - 1_000 + wait));
+        }
+        eq(60_000L, new CompanionIdle(t0, 3, 1).idleMs());   // not a choice
+        eq(60_000L, new CompanionIdle(t0, 0, 1).idleMs());
+        eq(1, CompanionIdle.minutes(-4));
+        eq(10, CompanionIdle.minutes(10));
+        eq("1 minute", CompanionIdle.minutesLabel(1));
+        eq("10 minutes", CompanionIdle.minutesLabel(10));
+
+        // Animation loops: 1, 2, 3 or 5 rings between two showings of the line; anything else stored is the default
+        eq("[1, 2, 3, 5]", java.util.Arrays.toString(CompanionIdle.LOOPS));
+        eq(1, new CompanionIdle(t0, 1, 4).loops());
+        eq(1, CompanionIdle.loops(0));
+        eq("1 loop", CompanionIdle.loopsLabel(1));
+        eq("3 loops", CompanionIdle.loopsLabel(3));
+        for (int k : CompanionIdle.LOOPS) {
+            CompanionIdle l = new CompanionIdle(0, 1, k);
+            eq(text + k * ring, l.cycleMs());
+            long r0 = f + text;   // where the ring starts in the first round
+            eq(0f, l.ringAlpha(r0 - 1, true));
+            eq(1f, l.ringAlpha(r0 + rf, true));
+            for (int i = 0; i < k; i++) {
+                long at = r0 + i * ring;
+                eq(0L, l.ringMs(at));   // each loop starts from nothing
+                eq(ring / 2, l.ringMs(at + ring / 2));
+                eq(0f, l.textAlpha(at + ring / 2, true));   // no line between the loops
+                if (i > 0) eq(1f, l.ringAlpha(at, true));   // no fade between two loops: the ring is empty there anyway
+            }
+            eq(0.5f, l.ringAlpha(r0 + k * ring - rf / 2, true));   // it fades out after the last loop only
+            eq(0f, l.ringAlpha(f + l.cycleMs(), true));
+            eq(1f, l.textAlpha(f + l.cycleMs() + tf, true));   // then the line again
+            for (long t = f; t < f + 2 * l.cycleMs(); t += 7)
+                yes(l.textAlpha(t, true) == 0f || l.ringAlpha(t, true) == 0f, k + " loops: the line or the ring at " + t);
+        }
+
+        // The in-game menu's Display tab: new choices while the page shows, as stored; whether they differ
+        CompanionIdle s = new CompanionIdle(0, 1, 1);
+        yes(!s.set(1, 1), "the same choices: no change");
+        yes(s.set(5, 3), "new choices: a change");
+        eq(300_000L, s.idleMs());
+        eq(3, s.loops());
+        yes(!s.set(5, 3), "set again: no change");
+        yes(s.set(7, 9), "values of another app: the defaults, a change from 5 and 3");
+        eq(60_000L, s.idleMs());
+        eq(1, s.loops());
+        s.reset(1_000);
+        yes(!s.tick(1_000 + 59_999), "the new wait from the reset");
+        yes(s.tick(1_000 + 60_000), "black after the new wait");
 
         System.out.println("ok " + n);
     }

@@ -1,5 +1,5 @@
 """OLED protection for a companion on a screen of its own (dev.peanuts.CompanionIdle, CompanionPage; Settings › Screens › OLED protection, on by default on
-the AYN Thor only; the in-game menu's Peanuts tab for one game): the timing, the line's places and the device default on the JVM (app/src/jvmtest's
+the AYN Thor only; the in-game menu's Display tab for one game): the timing, the line's places and the device default on the JVM (app/src/jvmtest's
 CompanionIdleJvmTest; skipped without a JDK), and the wiring: only the pages with a screen of their own get it, a touch on the page starts the minute over,
 the black screen takes the tap that wakes it, frames are not drawn under it, and the in-game switch reaches the pages that show at once."""
 import shutil
@@ -40,7 +40,7 @@ class Wiring(unittest.TestCase):
         page = read('CompanionPage.java')
         self.assertIn('this.ownScreen = ownScreen && !beside && window != null;', page)
         self.assertIn('if (ownScreen) {', page)
-        self.assertIn('oled = PeanutsPrefs.companionOled(getContext(), Companion.runningTitleId());', page, "the game's own choice, else the setting")
+        self.assertIn('oled = PeanutsPrefs.companionOled(getContext(), id);', page, "the game's own choice, else the setting")
 
     def test_default_by_device(self):
         prefs = read('PeanutsPrefs.java')
@@ -60,18 +60,55 @@ class Wiring(unittest.TestCase):
         self.assertIn('CompanionIdle.ringArc(ms)', ring)
         self.assertNotIn('Bitmap', ring, 'drawn, no picture')
         protect = page[page.index('private void protect()'):page.index('/** The pages that show now')]
-        self.assertIn('if (ra > 0f) ring.at(CompanionIdle.ringMs(since));', protect, 'it is drawn only while it shows')
+        self.assertIn('if (ra > 0f) ring.at(idle.ringMs(since));', protect, 'it is drawn only while it shows')
+
+    def test_wait_and_loops_are_settings(self):
+        page = read('CompanionPage.java')
+        self.assertIn('new CompanionIdle(android.os.SystemClock.elapsedRealtime(), PeanutsPrefs.companionOledMinutes(getContext(), id), '
+                      'PeanutsPrefs.companionOledLoops(getContext(), id))', page, "Black after and Animation loops, the game's own, read as the page is made")
+        prefs = read('PeanutsPrefs.java')
+        self.assertIn('getInt("companion_oled_minutes", CompanionIdle.MINUTES[0])', prefs, 'a minute by default')
+        self.assertIn('getInt("companion_oled_loops", CompanionIdle.LOOPS[0])', prefs, 'one loop by default')
+        lib = (PEANUTS / 'ui/LibrarySettings.java').read_text(encoding='utf-8')
+        oled = lib[lib.index('"OLED protection"'):lib.index('// Companion on a TV')]
+        self.assertIn('numberRow(a, card, "Black after", dev.peanuts.CompanionIdle.MINUTES', oled, 'beside OLED protection, on a device with a second screen')
+        self.assertIn('numberRow(a, card, "Animation loops", dev.peanuts.CompanionIdle.LOOPS', oled)
 
     def test_in_game_switch(self):
-        tab = (PEANUTS / 'ingame/PeanutsTab.java').read_text(encoding='utf-8')
-        self.assertIn('if (dev.peanuts.Companion.oledHere()) {', tab, 'shown only while a companion has a screen of its own')
-        self.assertIn('dev.peanuts.Companion.oled(a, on)', tab)
+        rows = (PEANUTS / 'ingame/OledRows.java').read_text(encoding='utf-8')
+        self.assertIn('if (!dev.peanuts.Companion.oledOffered(a)) return;', rows, "shown while the game's companion has a screen of its own")
+        self.assertIn('dev.peanuts.Companion.oled(a, checked)', rows, 'On')
+        self.assertIn('choice(a, box, "Black after", dev.peanuts.CompanionIdle.MINUTES', rows)
+        self.assertIn('dev.peanuts.Companion.oledMinutes(a, m)', rows)
+        self.assertIn('choice(a, box, "Animation loops", dev.peanuts.CompanionIdle.LOOPS', rows)
+        self.assertIn('dev.peanuts.Companion.oledLoops(a, n)', rows)
+        self.assertNotIn('Settings \u203a', rows, 'all three here, nothing sent to Settings')
+        side = (APP / 'main/java/dev/peanuts/app/SidePanel.java').read_text(encoding='utf-8')
+        display = side[side.index('private void display() {'):side.index('private void controls() {')]
+        self.assertIn('dev.peanuts.ingame.OledRows.rows(act, box);   // PEANUTS:', display, "on the Display tab, a one-line hook in upstream's file")
+        self.assertLess(display.index('OledRows.rows('), display.index('head("CRT filter")'), 'its own section, before the CRT filter')
+        self.assertNotIn('OLED', (PEANUTS / 'ingame/PeanutsTab.java').read_text(encoding='utf-8'), 'no longer on the Peanuts tab')
+        hud = (PEANUTS / 'overlay/HudSettings.java').read_text(encoding='utf-8')
+        take = hud[hud.index('java.util.List<View> itemBoxes'):hud.index('for (View v : itemBoxes) box.removeView(v);')]
+        self.assertIn('else if (after) itemBoxes.add(v);', take, "the overlay takes only its own item switches, not the tab's On above it (hidden under Custom)")
         comp = read('Companion.java')
         turn = comp[comp.index('public static void oled(android.content.Context c, boolean on)'):]
         self.assertLess(turn.index('PeanutsPrefs.companionOled(c, id, on);'), turn.index('CompanionPage.oledChanged(c);'), 'stored, then the pages follow it')
+        for setter, store in (('oledMinutes(android.content.Context c, int minutes)', 'PeanutsPrefs.companionOledMinutes(c, id, minutes);'),
+                              ('oledLoops(android.content.Context c, int loops)', 'PeanutsPrefs.companionOledLoops(c, id, loops);')):
+            body = comp[comp.index('public static void ' + setter):]
+            self.assertLess(body.index(store), body.index('CompanionPage.oledChanged(c);'), setter)
+        offered = comp[comp.index('public static boolean oledOffered(Activity game)'):comp.index('public static boolean oled(android.content.Context c)')]
+        self.assertIn('if (CompanionPage.oledHere()) return true;', offered)
+        self.assertIn('hasSecondDisplay(game) && !CompanionSection.secondScreen(game, id).equals(CompanionSection.OFF) && companionInstalled(game, id)', offered,
+                      'not only a live page: the menu can be built before one starts')
+        prefs = read('PeanutsPrefs.java')
+        self.assertIn('"oled_minutes_" + titleId', prefs)
+        self.assertIn('"oled_loops_" + titleId', prefs)
         page = read('CompanionPage.java')
         changed = page[page.index('static void oledChanged(Context c)'):page.index('private void uncover()')]
         self.assertIn('if (was) p.uncover("the in-game menu");', changed, 'off while black brings the page back')
+        self.assertIn('p.idle.set(minutes, loops)', changed, 'Black after and Animation loops at once')
         self.assertIn('live.add(this);', page)
         self.assertIn('live.remove(this);', page)
 

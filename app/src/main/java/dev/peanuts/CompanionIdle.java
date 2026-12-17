@@ -2,28 +2,33 @@ package dev.peanuts;
 
 /**
  * OLED protection for a companion on a screen of its own (CompanionPage; Settings › Screens › OLED protection, on by default on the AYN Thor
- * ({@link #onByDefault}), off elsewhere; the in-game menu's Peanuts tab turns it off or on for one game). A companion page holds
- * still for minutes while a game is played on the controller, which marks an OLED panel. After {@link #IDLE_MS} without a touch on the page the screen
- * goes black (pure black: an OLED panel's pixels are off) and the same round comes again and again, as the Persona 5 Royal companion's own OLED protection
- * does: a short line in the centre that says how to bring the page back fades in, stays and fades out, then a thin white ring draws itself and clears
- * ({@link #ringArc}), and the line comes back ({@link #CYCLE_MS} a round). Only touches on the page count; the controller belongs to the game. The first tap
- * on the black screen brings the page back and goes no further, so it presses nothing on the page.
+ * ({@link #onByDefault}), off elsewhere; the in-game menu's Display tab sets it, its wait and its loops for one game). A companion page holds
+ * still for minutes while a game is played on the controller, which marks an OLED panel. After the wait Settings › Screens › Black after sets
+ * ({@link #MINUTES}, a minute by default) without a touch on the page the screen goes black (pure black: an OLED panel's pixels are off) and the same round
+ * comes again and again, as the Persona 5 Royal companion's own OLED protection does: a short line in the centre that says how to bring the page back fades
+ * in, stays and fades out, then a thin white ring draws itself and clears ({@link #ringArc}) as many times as Settings › Screens › Animation loops says
+ * ({@link #LOOPS}, once by default), and the line comes back ({@link #cycleMs} a round). Only touches on the page count; the controller belongs to the game.
+ * Each touch starts the wait over. The first tap on the black screen brings the page back and goes no further, so it presses nothing on the page.
  * <p>
  * Pure Java, times in milliseconds of one clock (SystemClock.elapsedRealtime on the device): the JVM test CompanionIdleJvmTest checks it.
  */
 public final class CompanionIdle {
-    /** No touch on the page this long: the screen goes black */
-    public static final long IDLE_MS = 60_000L;
+    /** Black after: the waits without a touch to choose from, in minutes; the first is the default */
+    public static final int[] MINUTES = {1, 2, 5, 10};
+    /** Animation loops: how many times the ring plays before the line comes back; the first is the default */
+    public static final int[] LOOPS = {1, 2, 3, 5};
     /** The black cover's fade in */
     public static final long COVER_FADE_MS = 300L;
     /** The line's fades (in, and out) and the time it stays between them */
     public static final long TEXT_FADE_MS = 250L, TEXT_HOLD_MS = 4_000L;
-    /** The ring after the line: its fades and the whole time it shows, fades included (the time of the Persona 5 Royal page's animation) */
+    /** The ring after the line: its fades (before its first loop and after its last) and one loop (the time of the Persona 5 Royal page's animation) */
     public static final long RING_FADE_MS = 250L, RING_MS = 6_440L;
-    /** One round: the line, then the ring; then the line again */
-    public static final long TEXT_MS = TEXT_FADE_MS + TEXT_HOLD_MS + TEXT_FADE_MS, CYCLE_MS = TEXT_MS + RING_MS;
+    /** The line's whole showing, fades included */
+    public static final long TEXT_MS = TEXT_FADE_MS + TEXT_HOLD_MS + TEXT_FADE_MS;
     public static final String TEXT = "OLED protection. Tap to resume.";
 
+    private long idleMs;
+    private int loops;
     private long touchedAt;
     private long coveredAt = -1;
 
@@ -34,7 +39,46 @@ public final class CompanionIdle {
         return maker.trim().equalsIgnoreCase("AYN") && model.toLowerCase(java.util.Locale.ROOT).contains("thor");
     }
 
-    public CompanionIdle(long now) { touchedAt = now; }
+    /** A stored Black after: one of {@link #MINUTES}, else the default (a value of an older or newer app) */
+    public static int minutes(int stored) { return pick(MINUTES, stored); }
+
+    /** A stored Animation loops: one of {@link #LOOPS}, else the default */
+    public static int loops(int stored) { return pick(LOOPS, stored); }
+
+    private static int pick(int[] choices, int stored) {
+        for (int c : choices) if (c == stored) return c;
+        return choices[0];
+    }
+
+    /** How a wait reads: "1 minute", "5 minutes" */
+    public static String minutesLabel(int minutes) { return minutes + (minutes == 1 ? " minute" : " minutes"); }
+
+    /** How a number of loops reads: "1 loop", "3 loops" */
+    public static String loopsLabel(int loops) { return loops + (loops == 1 ? " loop" : " loops"); }
+
+    /** The defaults: a minute, one loop */
+    public CompanionIdle(long now) { this(now, MINUTES[0], LOOPS[0]); }
+
+    /** minutes and loops as stored (out-of-range values become the defaults) */
+    public CompanionIdle(long now, int minutes, int loops) {
+        set(minutes, loops);
+        touchedAt = now;
+    }
+
+    /** New choices while the page shows (the in-game menu's Display tab), as stored. True when they differ from the ones it had; the caller starts the wait over */
+    public boolean set(int minutes, int loops) {
+        long ms = minutes(minutes) * 60_000L;
+        int n = loops(loops);
+        boolean changed = ms != idleMs || n != this.loops;
+        idleMs = ms;
+        this.loops = n;
+        return changed;
+    }
+
+    /** No touch on the page this long: the screen goes black */
+    public long idleMs() { return idleMs; }
+
+    public int loops() { return loops; }
 
     /** The page is shown again (its window made or started again): uncovered, and the wait starts over */
     public void reset(long now) { touchedAt = now; coveredAt = -1; }
@@ -47,9 +91,9 @@ public final class CompanionIdle {
         return true;
     }
 
-    /** Called with the page's frames: covers the screen once the page has gone {@link #IDLE_MS} without a touch. Returns whether it is covered */
+    /** Called with the page's frames: covers the screen once the page has gone {@link #idleMs} without a touch. Returns whether it is covered */
     public boolean tick(long now) {
-        if (coveredAt < 0 && now - touchedAt >= IDLE_MS) coveredAt = now;
+        if (coveredAt < 0 && now - touchedAt >= idleMs) coveredAt = now;
         return coveredAt >= 0;
     }
 
@@ -58,9 +102,6 @@ public final class CompanionIdle {
     /** How long the screen has been covered, -1 when it is not */
     public long coveredFor(long now) { return coveredAt < 0 ? -1 : Math.max(0, now - coveredAt); }
 
-    /** When it was covered (a seed for the line's places), -1 when it is not */
-    public long coveredAt() { return coveredAt; }
-
     /** The black cover's opacity this long after it came; without animations (the system's animator scale 0) it is black at once */
     public static float coverAlpha(long since, boolean fades) {
         if (since < 0) return 0f;
@@ -68,32 +109,35 @@ public final class CompanionIdle {
         return since / (float) COVER_FADE_MS;
     }
 
+    /** One round: the line, then the ring's loops; then the line again */
+    public long cycleMs() { return TEXT_MS + RING_MS * loops; }
+
     /** How far into its round this is, -1 before the first */
-    public static long phase(long since) { return since < COVER_FADE_MS ? -1 : (since - COVER_FADE_MS) % CYCLE_MS; }
+    public long phase(long since) { return since < COVER_FADE_MS ? -1 : (since - COVER_FADE_MS) % cycleMs(); }
 
     /** The line's opacity this long after the cover came: in, held, out, then nothing while the ring shows. Without animations it shows and goes at once */
-    public static float textAlpha(long since, boolean fades) {
+    public float textAlpha(long since, boolean fades) {
         long t = phase(since);
         if (t < 0 || t >= TEXT_MS) return 0f;
         if (!fades) return t < TEXT_FADE_MS + TEXT_HOLD_MS ? 1f : 0f;
         return fade(t, TEXT_MS, TEXT_FADE_MS);
     }
 
-    /** The ring's opacity: after the line, in, drawing and clearing, out. Without animations (the system's animator scale 0) there is no ring, only the line */
-    public static float ringAlpha(long since, boolean fades) {
-        long t = ringMs(since);
-        if (t < 0 || !fades) return 0f;
-        return fade(t, RING_MS, RING_FADE_MS);
+    /** The ring's opacity: after the line, in, its loops, out. Without animations (the system's animator scale 0) there is no ring, only the line */
+    public float ringAlpha(long since, boolean fades) {
+        long t = phase(since) - TEXT_MS;
+        if (since < COVER_FADE_MS || t < 0 || !fades) return 0f;
+        return fade(t, RING_MS * loops, RING_FADE_MS);
     }
 
-    /** How long the ring has shown in this round (its drawing's clock), -1 while it does not */
-    public static long ringMs(long since) {
-        long t = phase(since);
-        return t < TEXT_MS ? -1 : t - TEXT_MS;
+    /** How long the ring has shown in its loop now (its drawing's clock, {@link #ringArc}), -1 while it does not show */
+    public long ringMs(long since) {
+        long t = phase(since) - TEXT_MS;
+        return since < COVER_FADE_MS || t < 0 ? -1 : t % RING_MS;
     }
 
-    /** The ring's arc ms into its showing, in degrees clockwise from the top: {start, sweep}. The first half it draws itself from the top round to a full
-     *  circle, the second its tail follows round to the top until nothing is left; both eased in and out */
+    /** The ring's arc ms into a loop, in degrees clockwise from the top: {start, sweep}. The first half it draws itself from the top round to a full
+     *  circle, the second its tail follows round to the top until nothing is left; both eased in and out. A loop ends empty, so the next starts clean */
     public static float[] ringArc(long ms) {
         float half = RING_MS / 2f, t = Math.max(0f, Math.min(RING_MS, ms));
         if (t < half) return new float[] {0f, 360f * ease(t / half)};
