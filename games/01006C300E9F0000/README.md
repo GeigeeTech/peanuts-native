@@ -21,7 +21,8 @@ On the release list from 0.1.10 (`release/release-titles.txt`, so in the default
 
 - Update 1.0.3 (`v196608`) has 1.0.4's three builds: `main` `1719aabf…`, `subsdk0` `93ff8252…` and `sdk` `fcf93a41…` (read from the update's ExeFS, 2026-12-17). So the `sdk` cuts, the rewriter's Unreal rules and the six `fpslocker` rows of that `main` serve it unchanged, and `game.tsv` registers it with the same build IDs.
 - Its row comes before 1.0.4's: the host answers `GetDisplayVersion` with the last row of a `main` build, so the game reads 1.0.4 on a 1.0.3 dump too.
-- Its RomFS is not 1.0.4's (the update is 94 MB, with its own `_P` patch paks), and its shaders were not compared with the tables: the repository has no LZ5 decoder off the Mac host. `shader_versions` stays 1.0.4, so a 1.0.3 dump builds its shader tables from its own files.
+- Its RomFS is not 1.0.4's (the update is 94 MB, with its own `_P` patch paks). `shader_versions` stays 1.0.4, so a 1.0.3 dump builds its shader tables from its own files. On the device that full split found 38,892 shaders, as many as the tables have; the tables themselves were not compared (the repository has no LZ5 decoder off the Mac host).
+- Run on the AYN Thor (Snapdragon 8 Gen 2, Android 13), Turnip `Turnip_A6xx_A7xx_P1` (Mesa 27.0.0-devel), 2026-12-18, with 1.0.3 and the five DLC: Prepare takes 1.0.3 as a supported version (no Try anyway). The game stopped a few seconds in on its own assertion `PSO CommandMemory OOM Event` until the host fix in pull request #3452 (a BindProgram record's copy of the program keeps only the stages it has); 1.0.4 has the same code, so it most likely stops the same way without it. With the fix, more than 10 minutes of play at the 60 cap: 59.5 to 60 fps, frame time p50 16.67 ms and p95 16.7 to 18.7 ms, GPU 3 to 15 ms a frame, memory steady at about 2.5 GB.
 
 ## Frame rate
 
@@ -93,7 +94,7 @@ General host changes first needed here; each applies to every game:
 
 ## Open
 
-- Update 1.0.3 has not been run on a device: Prepare, the frame rate caps and play on 1.0.3 are untested.
+- Update 1.0.3: the caps other than 60 were not timed, and the area played was not Cobblestone Tor, where 1.0.4 measured 48 to 49 fps at 60, so the two are not compared.
 - The engine region's gate (4.06 GB instead of the 4064 MB `game_args` gave) has not been run on this game yet: the `[mem] Unreal's engine region` line in a boot's log shows it.
 - The bring-up status (development.md) says 30 fps on the Mac; its frame-rate entry says 60 fps on the Mac with `fps_target 60`. No source records a 60 fps run on the iPhone, while the player-facing README lists the game as 60 fps with 1.0.4.
 - 22 geometry shaders (one-pass cube shadows) do not build.
