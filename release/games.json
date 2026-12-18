@@ -2657,18 +2657,13 @@
       "profile_name": "OCTOPATH TRAVELER 0",
       "builds": [
         {
-          "version": "v393216",
-          "number": 393216,
-          "display": "1.0.6"
-        },
-        {
           "version": "v327680",
           "number": 327680,
           "display": "1.0.5"
         }
       ],
-      "readme_update": "1.0.5, 1.0.6",
-      "package": "v393216",
+      "readme_update": "1.0.5",
+      "package": "v327680",
       "companion": true,
       "since": null,
       "contributors": [],

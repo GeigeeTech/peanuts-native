@@ -9,7 +9,7 @@ Status: brought up on the Mac through character creation and the story opening i
 
 - Update 1.0.6 (`v393216`, 2.6 GB) has a new `main` (`7a3ac38d…`); `subsdk0` (`ca7f78a0…`) and `sdk` (`7bba185a…`) are 1.0.5's (read from the update's ExeFS, 2026-12-17). So the `sdk` node area cut serves it unchanged, and so do the rewriter's Unreal rules (`ue_malloc.py`, `ue_region.py`, `ue_cvar.py`), which find their places without a build ID. `package` moves to 1.0.6, the newest build row (`check-profiles.sh`).
 - **Frame rate.** FPSLocker Warehouse has no config for this `main` (2026-12-17). Its two writes for 1.0.5 are `r.VSync` and `t.MaxFPS`, each at the variable's `TAutoConsoleVariable` + 0x10, its value pointer. `ue_cvar.py`, given `r.VSync` as well as its own names, finds both objects in 1.0.6's `main` by their registered names: `r.VSync` at `main+0x6c666d8` and `t.MaxFPS` at `main+0x7c888d0`. So 1.0.6's rows are `0x6c666e8` and `0x7c888e0`, each 0x14ff0 past 1.0.5's. The same search on DRAGON QUEST XI S 1.0.4 gives that game's two reviewed rows exactly (`0x7879500`, `0x8501c48`).
-- **Picture shapes.** 1.0.6's `main` has one 16/9 float word, at `m0x564d37c` (1.0.5's one is at `m0x563cacc`), so it gets the same single `ratio_f32` row. Untested, as 1.0.5's is.
+- **Picture shapes.** 1.0.6's `main` has one 16/9 float word, at `m0x564d37c` (1.0.5's one is at `m0x563cacc`), so it gets the same single `ratio_f32` row. On the AYN Thor, Fill on 1.0.6 fills the screen without stretching (2026-12-18).
 - **Shaders.** The tables are 1.0.5's, and 1.0.6's were not compared with them: its shaders are Oodle-compressed, which needs the game's own decoder in the Mac host or the ooz check. `shader_versions` stays 1.0.5, so a 1.0.6 dump builds its shader tables from its own files.
 
 ## What it needs
@@ -81,7 +81,7 @@ No `pad_layout` key: the iPhone gamepad starts in the 2D layout ([README](../../
 <!-- picture shapes -->
 ## Picture shapes (Android)
 
-**Untested.** Game settings › Display offers **Fill the screen** on 1.0.5 through 1 `aspect_plan` row that nobody has seen on a device (the game is not in `release/aspect-tested.tsv`, and the Fill choice says so). They are every place this build's main has the packed 1920x1080 sizes in code and the 16/9 float words, from a scan of the code on 2026-11-21 with each expected word read on the pack; no community patch stands behind them. With Fill the 3D view may follow the screen, the HUD and menus may not, or the game may draw wrongly or not start. Fit and Stretch are unchanged. Open: every screen, at any shape.
+**Untested.** Game settings › Display offers **Fill the screen** on 1.0.5 through 1 `aspect_plan` row that nobody has seen on a device (the game is not in `release/aspect-tested.tsv`, and the Fill choice says so). They are every place this build's main has the packed 1920x1080 sizes in code and the 16/9 float words, from a scan of the code on 2026-11-21 with each expected word read on the pack; no community patch stands behind them. With Fill the 3D view may follow the screen, the HUD and menus may not, or the game may draw wrongly or not start. Fit and Stretch are unchanged. On 1.0.6 the player saw Fill fill the AYN Thor's 16:9 screen without stretching (2026-12-18); 1.0.5's row is still unseen. Open: every screen, at any shape.
 
 
 ## Mac routes
@@ -103,7 +103,7 @@ General host changes first needed here; each applies to every game (or every Unr
 
 ## Open
 
-- Update 1.0.6 has not been run on a device: Prepare, the frame rate caps, Fill and play on 1.0.6 are untested.
+- Update 1.0.6 on the AYN Thor (Snapdragon 8 Gen 2, Android 13), Turnip `Turnip_A6xx_A7xx_P1` (Mesa 27.0.0-devel), 2026-12-18: the release app (0.2.2.1, without these rows) prepared it with Try anyway, and a test app with this profile imported that pack and played it for about 19 minutes with no crash and no red line. The log has `reviewed FPS memory writes applied at 60 fps`, so the two `fpslocker` rows of 1.0.6's `main` were found and written. The caps held: 59.4 to 60 fps at 60 (frame time p50 16.7 ms, p95 about 18 ms), 29.9 to 30.0 at 30 (33.4 ms) and 44.8 to 44.9 at 45 (p50 22.2 ms); the GPU took 1 to 10 ms a frame, and about 1.8 GB of GPU memory stayed steady. Fill filled the screen without stretching. The phone's Prepare of 1.0.6 with this profile is untested: the test app cannot build packs.
 - The engine region's gate (2.81 GB instead of the 2 GB `game_args` gave) has not been run on this game yet: the `[mem] Unreal's engine region` line in a boot's log shows it.
 - Battles are not tested yet.
 - Shader decode counts and times differ between sources: `peanuts-docs/development/development.md` says 10,324 shaders decoded in about 10 s; `games/README.md` says 10,596 shaders in 2 s (10,596 is the two archives' total, 1,219 + 9,377; 10,324 the unique count).
