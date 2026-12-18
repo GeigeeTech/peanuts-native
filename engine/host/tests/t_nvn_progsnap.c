@@ -1,4 +1,4 @@
-// A BindProgram record keeps its own copy of the program and its stage keys (engine/gfx/nvn/nvn_progsnap.h; hle_nvn.c nvnCommandBufferBindProgram). Assassin's Creed
+// A BindProgram record keeps its own copy of the program and its stage keys (engine/gfx/nvn/nvn_progsnap.h; nvn_record.c nvnCommandBufferBindProgram). Assassin's Creed
 // Brotherhood finalized programs during play and its heap reused their memory before the replay thread reached the records that bound them: the replay read the
 // program object at the record and found a nonsense stage list (a NULL control section, then one at 0x4000000003), and crashed hashing it. This test records a bind,
 // then finalizes the program and fills its memory as the game's heap did, and checks what the replay would read; then the queue's own copies of what it binds
@@ -9,7 +9,7 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-// a BindProgram record as hle_nvn.c lays it out: the record, then the compact copy (room for the largest, 6 stages)
+// a BindProgram record as nvn_record.c lays it out: the record, then the compact copy (room for the largest, 6 stages)
 typedef struct { p_bind_program r; uint64_t s[(PROG_REC_HDR + 6 * 16 + 8 + 6 * 8) / 8]; } snap_rec;
 static void record_bind(snap_rec *b, const prog_t *p, const uint8_t (*key)[8], uint8_t ok) {
     CHECK(nvn_prog_snap_size(p) <= sizeof b->s, "a copy of %u stages needs %zu bytes", p ? p->nstage : 0, nvn_prog_snap_size(p));

@@ -1,8 +1,8 @@
-// A program as nvnCommandBufferBindProgram saw it, copied into the BindProgram record (hle_nvn.c), with the stage keys nvnProgramSetShaders made. NVN reads a program
+// A program as nvnCommandBufferBindProgram saw it, copied into the BindProgram record (nvn_record.c), with the stage keys nvnProgramSetShaders made. NVN reads a program
 // object only when it is bound: the game may finalize it, free it and reuse its memory as soon as the bind is recorded. The Vulkan replay runs on its own thread up
 // to a frame behind the game, and it read the program object itself at its BindProgram record: Assassin's Creed Brotherhood finalized programs during play and its
 // heap reused their memory before the replay got there, so the replay read a nonsense stage list (a NULL control section, then one at 0x4000000003) and crashed
-// hashing it (keys_hash). The record now holds its own copy, as records with textures do (hle_nvn.c tex_snap). Free of locks, so engine/host/tests/t_nvn_progsnap.c can check it.
+// hashing it (keys_hash). The record now holds its own copy, as records with textures do (nvn_record.c tex_snap). Free of locks, so engine/host/tests/t_nvn_progsnap.c can check it.
 // The record's copy is compact (PROG_REC_MAGIC): the program's header and only the stages it has, then the keys of those stages. A whole prog_snap_t made the record
 // 192 bytes where it had been 24, and Unreal 4.18 records its pipeline states into command memory sized for the hardware's commands: DRAGON QUEST XI S ran out of it
 // and stopped on its own assertion "PSO CommandMemory OOM Event" (NVNPipeline.cpp). A queue expands the copy into its own prog_snap_t when it binds it (nvn_prog_own)

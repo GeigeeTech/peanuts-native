@@ -1,7 +1,19 @@
 // NVN null device unit tests: look up addresses from nvnBootstrapLoader the way the game does and go all the way to present; all expected values are hand-calculated, without calling the implementation under test.
 // For build and run see engine/gfx/tests/Makefile (make -C engine/gfx/tests).
-#include "../nvn/hle_nvn.c"
-uint64_t g_t0_ns;   // process start time from host main.c (used by hle_nvn's per-frame @t_s); unit test stub
+// the NVN layer, one translation unit with the test as before
+#include "../nvn/nvn_slots.c"
+#include "../nvn/nvn_device.c"
+#include "../nvn/nvn_pool.c"
+#include "../nvn/nvn_shpool.c"
+#include "../nvn/nvn_vpool.c"
+#include "../nvn/nvn_dpool.c"
+#include "../nvn/nvn_texture.c"
+#include "../nvn/nvn_program.c"
+#include "../nvn/nvn_sync.c"
+#include "../nvn/nvn_cmdmem.c"
+#include "../nvn/nvn_record.c"
+#include "../nvn/nvn_present.c"
+uint64_t g_t0_ns;   // process start time from host main.c (used by nvn_present.c's per-frame @t_s); unit test stub
 _Atomic uint64_t dm_present_ns;   // when the last present was made (hle_thread.c, DM_HITCH_DUMP); unit test stub
 #include "../tex/nvn_deswizzle.h"
 #include <time.h>
@@ -11,7 +23,7 @@ module_t *g_mod; int g_nmod;                            // host symbols that cra
 void svc_thread_dump(void) {}
 int dm_guest_as_contains(uintptr_t address) { (void)address; return 0; } // Tests use host-thread stacks.
 void dm_vi_layer_crop(int c[4]) { c[0] = c[1] = c[2] = c[3] = 0; }   // no vi layer crop in unit tests (hle_vi.c)
-int dm_fps_hold60(void) { return 0; }   // PEANUTS: bounded WriteTexels dirty prep, #403 (0.1.8)
+int dm_fps_hold60(void) { return 0; }   // bounded WriteTexels dirty prep, #403 (0.1.8)
 uint64_t dm_guest_unmapped(uintptr_t a, size_t n) { (void)a; (void)n; return 0; }
 void dm_thread_native_wait(int entering) { (void)entering; }
 void dm_vi_frame_queued(uint64_t frame) { (void)frame; }
@@ -151,7 +163,7 @@ int main(void) {
     EXPECT("signed integer border RGB is numeric", 1, ((samp_t *)&sampler)->p.border[0] == 1.f && ((samp_t *)&sampler)->p.border[2] == 1.f);
     P(nvnSamplerFinalize)(&sampler);
     // agl hashes bytes [0x08..0x60) of NVNsampler to deduplicate sampler pool entries: samp_par must sit at +8 and Initialize must zero trailing bytes without overflowing 0x30 on newer SDKs.
-    {   // PEANUTS: NVNsampler layout for agl, #521 (0.1.8)
+    {   // NVNsampler layout for agl, #521 (0.1.8)
         EXPECT("samp_t.p starts at +8", 8, (int)offsetof(samp_t, p));
         struct { uint64_t before; NVNsampler a, b; uint64_t after; } g = {
             .before = UINT64_C(0x1122334455667788), .after = UINT64_C(0x8877665544332211)
@@ -222,7 +234,7 @@ int main(void) {
         P(nvnBufferFinalize)(buffer); P(nvnMemoryPoolFinalize)(&private_pool);
     }
 
-    // PEANUTS(upstream-candidate): the public getter must write all four caller outputs, including unset and reset builders.
+    // the public getter must write all four caller outputs, including unset and reset builders.
     {
         NVNtextureBuilder tb = {0}; NVNtextureSwizzle s[4];
         const NVNtextureSwizzle expected[][4] = {{2, 3, 4, 5}, {0, 1, 5, 2}, {4, 3, 1, 0}, {2, 3, 4, 5}};
@@ -632,7 +644,7 @@ int main(void) {
         P(nvnCommandBufferFinalize)(&b); P(nvnCommandBufferFinalize)(&a);
         hostseg_release((uintptr_t)m, (uintptr_t)m + sizeof m); P(nvnMemoryPoolFinalize)(&mp);
     }
-    // PEANUTS begin: #807, rooms for empty-pool grants
+    // #807, rooms for empty-pool grants
     // 5b''. Host segment sizes (hostseg_size) and rooms (cmdarena_grant), as Super Mario Odyssey grants 512 bytes from an empty pool before recording: such a grant gets a room of
     //       HOSTSEG_SMALL; a recording that outgrows it with no callback JUMPs into a full segment and replays whole through its first handle, and the next grant does not land
     //       on that JUMP; a list that ends in its room gives the tail back and the next grant starts at its END; a record larger than HOSTSEG_SZ gets a segment that holds it;
@@ -680,7 +692,7 @@ int main(void) {
         EXPECT("two chunks for the rooms (the open room keeps its lane, the next grant takes another)", 2, g_cmdarena_chunks);
         P(nvnCommandBufferFinalize)(&c4); P(nvnCommandBufferFinalize)(&c5); P(nvnMemoryPoolFinalize)(&dp);
     }
-    // PEANUTS end
+
     // 5e. A memory callback that calls a null function, as nn::gfx's dispatcher calls the handler a game never set on a command buffer sized for hardware commands (Super
     //     Smash Bros. Ultimate's 256-byte texture uploads): the call comes back (cmd_cb_fault), the callback is not called again, the record that did not fit goes to a
     //     host segment, and both records replay
@@ -737,10 +749,10 @@ int main(void) {
 
     // 6. Sync / window / present
     NVNsync s1, s2; P(nvnSyncInitialize)(&s1, &dev); P(nvnSyncInitialize)(&s2, &dev);
-    EXPECT("wait on an unfenced sync = already signaled (0)", 0, P(nvnSyncWait)(&s1, 0));   // PEANUTS(upstream-candidate)
+    EXPECT("wait on an unfenced sync = already signaled (0)", 0, P(nvnSyncWait)(&s1, 0));
     P(nvnQueueFenceSync)(&q, &s1, NVN_SYNC_CONDITION_ALL_GPU_COMMANDS_COMPLETE, 0);
     EXPECT("wait after fence = already signaled (0)", 0, P(nvnSyncWait)(&s1, 0));
-    // PEANUTS(upstream-candidate): a sync pointer below 0x10000 is no sync object (a NULL sync): the three sync calls pass without reading or writing it, each is counted, and a real sync is not
+    // a sync pointer below 0x10000 is no sync object (a NULL sync): the three sync calls pass without reading or writing it, each is counted, and a real sync is not
     {
         uint64_t n0 = atomic_load(&nvn_sync_low_n);
         EXPECT("wait on a NULL sync = already signaled (0)", 0, P(nvnSyncWait)(NULL, 0));
@@ -953,7 +965,7 @@ int main(void) {
 
     // 6c2b. WriteTexels bounded dirty prep: writing 1x1 texels into a write-protected texture prepares only the touched page(s) with 0 page faults,
     //       marks the texture dirty, and preserves all neighboring texels; multi-block, 2D array, 3D fallback, and mirror paths behave identically while PG_PROT.
-    {   // PEANUTS: bounded WriteTexels dirty prep, #403 (0.1.8)
+    {   // bounded WriteTexels dirty prep, #403 (0.1.8)
         size_t map_sz = 4u << 20;
         uint8_t *pmem = mmap(NULL, map_sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
         EXPECT("6c2b pool mmap succeeded", 1, pmem != MAP_FAILED);
@@ -1243,7 +1255,7 @@ int main(void) {
         EXPECT("several rows whose alignment would break the wrapped address: refused", 0, nvn_tbuf_rows(20000, 4, 3, &w, &h, &row));
     }
 
-    // 9. Shader-code pools (hle_nvn.c "Shader-code pools", DM_VK_PLACE_SHADER_POOLS=0, the Android default): the table of live SHADER_CODE pools, which uses are program
+    // 9. Shader-code pools (nvn_shpool.c "Shader-code pools", DM_VK_PLACE_SHADER_POOLS=0, the Android default): the table of live SHADER_CODE pools, which uses are program
     // addresses (not placed for) and which hand the GPU data (placed for), and the key hash's read of code there. Metal places nothing (gpb_pool_need is a no-op), so this
     // checks the table and the answers, not a placement
     {
