@@ -65,7 +65,7 @@ def peanutsVersion = providers.gradleProperty('nxVersion').getOrElse(peanutsVers
 def nxPeanutsId = nxApp == 'peanuts' ? "peanuts-native-${peanutsVersion}" + (nxRelease ? '' : '-dev') : ''
 // Lossless Scaling frame generation (GPL-3.0-or-later, engine/gfx/vk_android/lsfg): in by default, which makes the APK GPL-3.0-or-later; -PnxLsfg=false builds without it (the packer's libdmsh_xlate.so is GPL-3.0-or-later too: app/NOTICE.md)
 def nxLsfg = providers.gradleProperty('nxLsfg').getOrElse('true') != 'false'
-// Preparing the game on the phone (android/ONDEVICE.md): "+ Add game" on a dump without a usable pack offers Prepare, which runs PackService (a foreground service
+// Preparing the game on the phone (app/README.md, "Build the APK"): "+ Add game" on a dump without a usable pack offers Prepare, which runs PackService (a foreground service
 // in :pack) with the embedded packer: CPython 3.14 with the repository's tools, the translator (libdmsh_xlate.so) and SPIRV-Tools (libSPIRV-Tools-shared.so). Part of
 // every APK (test and play). -PnxPackStage=<packer/android/build.sh work dir>/stage (or NX_PACK_STAGE) names the native side's stage; -PnxPackEngine=fake builds a
 // simulated engine instead (FakeEngine: the flow without the tools, for UI work; no stage needed, the pack it makes is a placeholder that is never started)
@@ -99,7 +99,7 @@ if (nxKits == 'remote' || nxModKits) {
     if (keyFile.isFile()) nxKitsKey = keyFile.getText('US-ASCII').replaceAll(/-----[A-Z ]+-----/, '').replaceAll(/\s/, '')
 }
 // What the on-device job checks a dump against and stamps its outputs with: the profile's builds (game.tsv build rows: version, then module=NSO build ID) and the
-// shader chain versions (a job translated with other versions starts its translation over, ONDEVICE.md "Versions")
+// shader chain versions (a job translated with other versions starts its translation over; the versions: peanuts-docs/development/android/SHADERS.md "Versions")
 def repo = file('..')
 nxGames.each { g -> if (!new File(repo, "games/$g/game.tsv").isFile()) throw new GradleException("nxGames: $g has no profile (games/$g/game.tsv)") }
 def tsvRows = { String game, String key -> def t = new File(repo, "games/$game/game.tsv"); t.isFile() ? t.readLines().findAll { it.startsWith(key + '\t') }.collect { it.split('\t') } : [] }
@@ -115,15 +115,30 @@ def androidBuildsOf = { String game ->
 def buildsOf = { String game -> def only = androidBuildsOf(game); tsvRows(game, 'build').findAll { c -> only.isEmpty() || only.contains(c[1].trim()) /* PEANUTS: android_builds */ }.collect { c -> def m = (c[1] =~ /\d+/); (m.find() ? m.group() : c[1]) + (c.size() > 2 && c[2] ==~ /\d+(\.\d+)+/ ? ' @' + c[2] : '') + ' ' + c.drop(3).join(' ') }.join(';') }   // "<version> [@<display version>] <module>=<build ID> ..."
 def nameOf = { String game -> tsvRows(game, 'name').collect { it[1] }.find() ?: game }
 def defineOf = { String path, String name -> def f = new File(repo, path); def m = f.isFile() ? (f.text =~ /#define\s+${name}\s+"([^"]*)"/) : null; (m != null && m.find()) ? m.group(1) : 'unknown' }
+// PEANUTS begin: a game's three large generated tables (games/game.py LARGE_TABLES) may be kept outside games/<title ID>/: kits/tables/<title ID>.tsv then names
+// each one and its bytes are in the store (peanuts-docs/development/tables.md). tableOf is where this build reads a table: the folder's own file, else the
+// store's file as scripts/tables.py paths prints it, which asks games/game.py's lookup, the one every Python tool reads through (the child of shaderInputsOf
+// too). It exits 1 when a named table of nxGames is not in the store, and the build stops here, at configuration: read as missing, a table would only
+// change the shader count and the inputs digest (shaderInputsOf turns its tool's failure into "unknown"). Without a manifest of nxGames nothing is run
+def nxStoredTables = { ->
+    if (!nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
+    def run = providers.exec { commandLine(['python3', new File(repo, 'scripts/tables.py').path, 'paths'] + nxGames); ignoreExitValue = true }
+    if (run.result.get().exitValue != 0) throw new GradleException("the large tables kits/tables names are not all in the store (python3 scripts/tables.py get):\n${run.standardError.asText.get().trim()}")
+    run.standardOutput.asText.get().readLines().findAll { it }.collectEntries { def c = it.split('\t'); [("${c[0]}/${c[1]}".toString()): new File(c[2])] }
+}()
+def tableOf = { String game, String name -> def own = new File(repo, "games/$game/$name"); own.isFile() ? own : (nxStoredTables["$game/$name".toString()] ?: own) }
+// the ones read from the store, by name (tables.py paths leaves out a table the folder has): tools.zip and the kit take them under the folder's name
+def storedTablesOf = { String game -> nxStoredTables.findAll { k, f -> k.startsWith("$game/") }.sort { it.key }.values() as List }
+// PEANUTS end
 // The shaders Prepare builds: every key of the profile's shader_map.tsv, or for a profile with a selected set (shader_seen.tsv; ShaderLibs.selection, peanuts-docs/development/android/SHADERS.md
 // "Selected shaders") the set's keys that the map has, with the pixel shaders paired with them (shader_pairs.tsv, pso_pairs.tsv: dmsh_build.py build_keys, the tool's total)
 def shaderKeysOf = { String game ->
-    def f = new File(repo, "games/$game/shader_map.tsv"); if (!f.isFile()) return [] as Set
+    def f = tableOf(game, 'shader_map.tsv'); if (!f.isFile()) return [] as Set
     def map = f.readLines().findAll { it && !it.startsWith('#') && !it.startsWith('package\t') }.collect { it.split('\t') }.findAll { it.size() > 3 }.collect { it[3] } as Set
     def seen = new File(repo, "games/$game/shader_seen.tsv"); if (!seen.isFile()) return map
     def sel = seen.readLines().findAll { it ==~ /(?s)[0-9a-f]{16}.*/ }.collect { it.substring(0, 16) }.findAll { it in map } as Set
     def keys = new HashSet(sel)
-    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { t -> def pf = new File(repo, "games/$game/$t"); if (pf.isFile()) pf.eachLine { l -> if (l.trim() && !l.startsWith('#')) { def c = l.trim().split(/\s+/); if (c.size() == 2 && c[0] in sel && c[1] in map) keys << c[1] } } }
+    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { t -> def pf = tableOf(game, t); if (pf.isFile()) pf.eachLine { l -> if (l.trim() && !l.startsWith('#')) { def c = l.trim().split(/\s+/); if (c.size() == 2 && c[0] in sel && c[1] in map) keys << c[1] } } }
     keys
 }
 def shaderTotalOf = { String game -> shaderKeysOf(game).size() }
@@ -142,7 +157,7 @@ def shaderInputsOf = { String game ->
             throw new GradleException("$game: guest_vulkan requires one main build ID")
         return 'vulkan:' + vk[0][1]
     }
-    try { def r = providers.exec { commandLine('python3', new File(repo, 'packer/dmsh_chain.py').path, '--inputs'); environment('DM_GAME', game); ignoreExitValue = true }.standardOutput.asText.get().trim(); r ==~ /[0-9a-f]{12}/ ? r : 'unknown' } catch (Exception e) { 'unknown' }
+    try { def r = providers.exec { commandLine('python3', new File(repo, 'packer/dmsh_chain.py').path, '--inputs'); environment('DM_GAME', game); environment('PYTHONDONTWRITEBYTECODE', '1'); ignoreExitValue = true }.standardOutput.asText.get().trim(); r ==~ /[0-9a-f]{12}/ ? r : 'unknown' } catch (Exception e) { 'unknown' }
 }
 // The games' profiles as the launcher reads them (Profile.java): one line per game, tab-separated: title ID, name, the shader count Prepare translates (shaderTotalOf:
 // vk_android_build.py's total), the shader inputs digest (dmsh_chain.py --inputs: a pack's library is current only when its stamp
@@ -624,7 +639,7 @@ tasks.register('apk', Copy) {
     rename { nxRelease ? "peanuts-native-${nxVersion}.apk" :   /* PEANUTS: nxRelease */ nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk' }
 }
 
-// The on-device packer's native side (android/ONDEVICE.md "In the APK"; not with -PnxPackEngine=fake). packer/android/build.sh makes its stage on the Mac;
+// The on-device packer's native side (app/README.md, "Build the APK"; not with -PnxPackEngine=fake). packer/android/build.sh makes its stage on the Mac;
 // -PnxPackStage=<that stage> (or the environment's NX_PACK_STAGE) names it. Into the APK go:
 //   lib/arm64-v8a/libpython3.14.so, libnxpack.so      (jniLibs: loaded by PackNative in the :pack process only)
 //   lib/arm64-v8a/libdmsh_xlate.so, libSPIRV-Tools-shared.so   the translator and the validator, which vk_android_build.py loads through ctypes in that process
@@ -748,6 +763,7 @@ if (nxPackEngine == 'native') {
             exclude '**/bin/**', '**/obj/**'
             exclude '**/__pycache__/**', '**/.DS_Store'
         }
+        if (nxKits != 'remote') nxGames.each { g -> from(storedTablesOf(g)) { into "games/$g"; include '*'; filePermissions { unix('rw-r--r--') } } }   // PEANUTS: a game's large tables that are kept outside its folder (tableOf), at the paths and with the mode games/$g/** gave them (the store's files are read-only); remote: its build kit carries them. include '*': the includes of the nxGames.each line above land on the task's own spec, which every from() inherits, and they match no bare file name
         archiveFileName = 'tools.zip'
         destinationDirectory = nxPack.map { it.dir('zips') }
         preserveFileTimestamps = false
@@ -836,7 +852,9 @@ if (nxGenericHost) {
         outputs.dir(genDir)
         doLast {
             def run = { List<String> args ->
-                def p = new ProcessBuilder(['python3', script.path] + args).directory(repo).redirectErrorStream(true).start()
+                def pb = new ProcessBuilder(['python3', script.path] + args).directory(repo).redirectErrorStream(true)
+                pb.environment().put('PYTHONDONTWRITEBYTECODE', '1')   // no games/__pycache__ from its import of game.py: release-kits.sh wants games as committed, ignored files too
+                def p = pb.start()
                 def text = p.inputStream.text
                 if (p.waitFor() != 0) throw new GradleException("gen_runtime_profile.py ${args.join(' ')} failed:\n$text")
                 text
@@ -898,6 +916,7 @@ if (nxGenericHost) {
     def kits = tasks.register('nxKits') {
         dependsOn genProfiles
         inputs.files(nxGames.collect { new File(repo, "games/$it") })
+        inputs.files(nxGames.collectMany { storedTablesOf(it) })   // PEANUTS: the large tables kept outside the folders
         inputs.files(genProfiles)
         inputs.property('version', nxVersion)
         inputs.property('commit', commit ?: 'unknown')
@@ -921,6 +940,7 @@ if (nxGenericHost) {
                     def rel = dir.toPath().relativize(f.toPath()).toString().replace('\\', '/')
                     if (!skip(rel)) files["${kitGames}${g}/$rel".toString()] = f.bytes
                 }
+                storedTablesOf(g).each { f -> files["${kitGames}${g}/${f.name}".toString()] = f.bytes }   // PEANUTS: its large tables that are kept outside the folder, under the folder's name (the map is sorted: the kit's bytes are the same)
                 ['profile.bin', 'seed', 'programs'].each { x -> def f = new File(genDir.get().asFile, "${g}.$x"); if (f.isFile()) files["profiles/${g}.$x".toString()] = f.bytes }
                 def profile = files["profiles/${g}.profile.bin".toString()]
                 // two digests over the files' SHA-256: what a build reads (games/ kit format) and what play reads (profiles/). A fix that changes only the second needs no rebuild.

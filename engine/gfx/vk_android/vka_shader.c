@@ -4,10 +4,9 @@
 // not in the pack yet (the app's delta update makes it, peanuts-docs/development/android/SHADERS.md#delta-updates), another v-<V>/ of the pack whose header carries this host's DMSH_VK_ABI is played
 // instead (the newest): what the replay reads of it is the same; the new library is taken from the next start. Modules are made at a program's first draw (the submit
 // thread), not at nvnProgramSetShaders
-#if defined(__ANDROID__)
 #include "vka.h"
 #include "vka_memu_spv.h"
-#include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_progsnap.h"   // BindProgram records' program copies
 #include "../nvn/dmsh_chain.h"
 #include "../nvn/dmsh_chain_vk.h"
@@ -1205,7 +1204,7 @@ int vka_shlib_check_all(const vka_shlib *L) {
 }
 
 // ---------- Programs ----------
-// By serial (a new serial at every nvnProgramSetShaders; mtl_prog_release drops it): the program's stage keys resolved to shaders, each at the NVN stage its entry names
+// By serial (a new serial at every nvnProgramSetShaders; gpb_prog_release drops it): the program's stage keys resolved to shaders, each at the NVN stage its entry names
 typedef struct { uint64_t serial; vka_progsh ps; } prent;
 static prent *g_pr; static size_t g_prcap, g_prn;
 static prent *pr_find(uint64_t s) {
@@ -1224,13 +1223,13 @@ static void pr_put(uint64_t s, const vka_progsh *ps) {
     g_pr[j] = (prent){s, *ps};
 }
 void vka_prog_put(uint64_t serial, const vka_progsh *ps) { pthread_mutex_lock(&g_mu); pr_put(serial, ps); pthread_mutex_unlock(&g_mu); }
-void mtl_prog_release(prog_t *p) {
+void gpb_prog_release(prog_t *p) {
     if (!p || !p->serial) return;
     pthread_mutex_lock(&g_mu); prent *e = pr_find(p->serial); if (e) { e->serial = ~0ull; memset(&e->ps, 0, sizeof e->ps); } pthread_mutex_unlock(&g_mu);   // a tombstone
 }
 // PEANUTS begin: the program's shader parts are made in the background from now (vka_pso.c pf_main), not at its first draw. On the game's thread only the stage keys
 // are copied (made at nvnProgramSetShaders, prog_key); the shaders are resolved on the prefetch thread (vka_shaders_by_keys)
-void mtl_prog_prefetch(const prog_t *p) {
+void gpb_prog_prefetch(const prog_t *p) {
     if (!p || !p->serial || !p->nstage) return;
     // Only a program whose stage keys were all made at nvnProgramSetShaders: prog_key would hash a missing one from the stage's code here, before the game has
     // placed or written it (and keep that key for the program's draws). Such a program is learned from its first draw's miss instead
@@ -1324,4 +1323,3 @@ uint32_t *vka_shader_memu_words(vka_shader *s, size_t *nb, char *err, size_t err
     if (w && (s->e->flags & DMSH_VK_F_SUBGROUP)) single_lane(s->key, DMSH_VK_STAGE_CS, &w, nb);
     return w;
 }
-#endif

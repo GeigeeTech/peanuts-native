@@ -4,7 +4,7 @@
 #pragma once
 #include "vka.h"
 #include "../nvn/nvn_capture.h"
-#include "../nvn/nvn_mtl.h"
+#include "../nvn/nvn_gpu.h"
 #include "../nvn/dmsh_chain.h"
 #include "../nvn/dmsh_chain_vk.h"
 
@@ -45,4 +45,3 @@ void nvn_prog_keys_set(const prog_t *p, const uint8_t key[6][8], uint8_t ok);
 void nvn_dpool_base_set(const void *pool, int tex_base, int samp_base);
 int nvn_host_readable(uint64_t a, uint64_t n);
 int nvn_dpool_base(const void *pool, int tex);
-void nvn_ft_poll(void);
