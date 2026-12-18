@@ -1,4 +1,5 @@
 # Monster Hunter Rise (`0100B04011742000`)
+<!-- games table row: sdk=11.4.3 | engine=Capcom's RE Engine -->
 
 Update 16.0.2 (v2228224, Sunbreak included) over the base game, SDK 11.4.3. Capcom's RE Engine on NVN. Modules `main` (314 MB, 125 MB of text), `subsdk0` (the movie library, NintendoSDK_movie 11.4.3) and `sdk`; `subsdk0` and `sdk` are the same builds as Metroid Dread's ([010093801237C000](../010093801237C000/README.md)) and 13 Sentinels' ([01003FC01670C000](../01003FC01670C000/README.md)). The base game is an XCI (cartridge dump), the update an NSP, and its 252 DLC NSPs are licences only; only the merged 16.0.2 copy is extracted. Plays on the iPhone; 30 fps by default, as on the Switch, and 60 when the player picks it, through the host's write of the engine's frame limit.
 
@@ -111,4 +112,4 @@ General host changes first needed here; each applies to every game:
 and steps the game by the time that really passed (`+0x41c`), so a higher limit runs the game faster in frames at the same speed. The game sets 30 after boot; it also asks for present
 interval 2, which the profile's `present_interval display` ignores. From masagrator's FPSLocker config for this build (FPSLocker-Warehouse, `patches/0100B04011742000/C9A3DD7702075ECD.yaml`).
 
-On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). Use Turnip: Qualcomm's own driver hangs in this game. <!-- PEANUTS: on the 0.2.0 release list -->
+On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK). Use Turnip: Qualcomm's own driver hangs in this game. <!-- on the 0.2.0 release list -->
