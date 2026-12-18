@@ -1,4 +1,5 @@
 # Borderlands 3 Ultimate Edition (`01009970122E4000`)
+<!-- games table row: sdk=16.2.3 | engine=Unreal Engine 4.20 (Gearbox / Saber / Fractured Byte), Havok, Wwise, Bink 2 | comment=PEANUTS: Peanuts-only profile -->
 
 Update 1.0.3 (`v196608`, Switch build `2023.11.10_1.8.3413400_Shipping`); Unreal Engine 4.20 (Gearbox Software / Saber / Fractured Byte), NVN, SDK 16.2.3, Havok, Wwise, Bink 2.
 
@@ -63,4 +64,4 @@ A full split of update `v196608` extracts 66,477 shaders from 17 paks (8,032 pak
 
 `t.MaxFPS` and `rhi.SyncInterval` are found by name ([Unreal's frame limit and present interval, found by name](../../peanuts-docs/reference/frame-rate.md#unreals-frame-limit-and-present-interval-found-by-name)); `fps_target 30` is the default, 60 stays selectable.
 
-On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK); device runs by the author, owner decision 2026-12-10. <!-- PEANUTS: on the 0.2.0 release list -->
+On the release list from 0.2.0 (`release/release-titles.txt`, so in the default APK); device runs by the author, owner decision 2026-12-10. <!-- on the 0.2.0 release list -->

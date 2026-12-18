@@ -1,4 +1,5 @@
 # Super Mario Bros. Wonder (`010015100B514000`)
+<!-- games table row: build=1.2.0, 1.2.1 (and 1.0.0) | sdk=16.2.12 (1.0.0: 16.2.0) | engine=Nintendo EPD (sead / agl) -->
 
 Base game v0 (1.0.0, SDK 16.2.0), update 1.0.1 (v65536, SDK 16.2.0; short Mac crash regression only) and update 1.2.1 (v327680, a new `main` build on SDK 16.2.12); the profile records these builds and packs 1.2.1 by default. Nintendo EPD's engine (sead, agl), on NVN 55 (it requires 55.x with minor ≥ 15). Modules `main` and `sdk`. The first game of this repository, after Diablo II: Resurrected in d2r-mobile: much of the host was brought up on it. Plays on the iPhone. The README lists its IPA at about 4 GB.
 
@@ -103,12 +104,11 @@ Game-specific findings; the general host changes they led to are listed under [F
 - Focus handling mode 2 (focus notifications are sent). Mario never throws C++ exceptions.
 - Ghidra: `main` (28 MB) took about 35 minutes to analyse, 138k functions.
 
-<!-- PEANUTS begin: picture shapes -->
+<!-- picture shapes -->
 ## Picture shapes (Android)
 
 **Untested.** Game settings › Display offers **Fill the screen** on 1.2.1 through 1 `aspect_plan` row that nobody has seen on a device (the game is not in `release/aspect-tested.tsv`, and the Fill choice says so). They are every place this build's main has the packed 1920x1080 sizes in code and the 16/9 float words, from a scan of the code on 2026-11-21 with each expected word read on the pack; no community patch stands behind them. With Fill the 3D view may follow the screen, the HUD and menus may not, or the game may draw wrongly or not start. Fit and Stretch are unchanged. Open: every screen, at any shape.
 
-<!-- PEANUTS end -->
 
 ## Mac routes
 
@@ -119,7 +119,7 @@ Game-specific findings; the general host changes they led to are listed under [F
 
 ## Found on this game
 
-- [Version-specific pixel shaders in an Android build](../../peanuts-docs/reference/shaders.md#other-versions-pixel-shaders-return-during-android-translation). <!-- PEANUTS -->
+- [Version-specific pixel shaders in an Android build](../../peanuts-docs/reference/shaders.md#other-versions-pixel-shaders-return-during-android-translation).
 
 - **Resolved: button icons as "?" on Android** ("Press ? + ? to start"): [Button icons drawn as "?" on Android](../../peanuts-docs/reference/services.md#button-icons-drawn-as--on-android).
 - **One save file only:** its save files are per user, and a new one is made for a user the user selector offers without a save; the host had one user. [More than one user, each with a save of its own](../../peanuts-docs/reference/services.md#more-than-one-user-each-with-a-save-of-its-own) (the launcher's Settings › Users); not yet checked in the game.
