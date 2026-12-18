@@ -1,4 +1,4 @@
-# One row for each row of peanuts-docs/reference/env_switches.tsv (dm/tools/advanced_switches.py writes and checks it; the columns are described there). The launcher shows the
+# One row for each row of peanuts-docs/reference/env_switches.tsv (packer/advanced_switches.py writes and checks it; the columns are described there). The launcher shows the
 # friendly and advanced rows in Settings > Advanced and on each game's page; developer rows are behind "Show developer options"; internal rows are never shown.
 name	tier	area	label	try_if	type	choices	default	scope	warn	owner	profile_key	games	fixes	reason
 DMSH_VK_ABSENT_FILE	internal	Packing			text			both						Packer-generated per-build shader exclusion list [PEANUTS]
@@ -204,6 +204,7 @@ DM_OPUS_DUMP	developer	Diagnostics			text			both
 DM_OPUS_SDK	developer	Diagnostics			text			both						
 DM_OVERLAY	developer	Game			text			both						
 DM_PACKER_COMMIT	developer	Diagnostics			text			both						
+DM_PACK_INTERRUPT	internal	Diagnostics			text			both						test harness
 DM_PAD_ANTI_DEADZONE	developer	Input			text			both						
 DM_PAD_DEADZONE	developer	Input			text			both						
 DM_PAD_LABELLED	developer	Input			text			both						
@@ -258,7 +259,6 @@ DM_ROMFS_SUBST	developer	Diagnostics			text			both
 DM_ROMFS_ZSTD_CHECK	developer	Diagnostics			text			both						
 DM_ROOT	developer	Diagnostics			text			both						
 DM_RT	developer	Diagnostics			text			both						
-DM_RT_COMP	developer	Game			text			both						
 DM_RT_VALUES	developer	Diagnostics			text			both						
 DM_RUMBLE	advanced	Input	Rumble		toggle			game		Settings > Rumble				
 DM_RUMBLE_GAIN	developer	Input			text			both						
@@ -293,21 +293,19 @@ DM_STALL_DUMP	developer	Diagnostics			text			both
 DM_SVC	developer	Diagnostics			text			both						
 DM_SWKBD_INLINE_DELAY	developer	Game			text			both						
 DM_SYMCHECK	developer	Diagnostics			text			both						
+DM_TABLES_STORE	internal	Diagnostics			text			both						repository tools only (scripts/tables.py)
 DM_TEAM_ID	developer	Game			text			both						
 DM_TEMP	internal	Diagnostics			text			both						Mac or iOS only
-DM_TEST_BORDER	internal	Diagnostics			text			both						test harness
 DM_TEST_BUILD	internal	Diagnostics			text			both						test harness
 DM_TEST_CRASH	developer	Diagnostics			text			both						
 DM_TEST_FS_FAIL	developer	Diagnostics			text			both						
 DM_TEST_FS_FAILAT	developer	Diagnostics			text			both						
 DM_TEST_GEOMETRY	internal	Diagnostics			text			both						test harness
-DM_TEST_GEOMETRY_PRIMITIVE_ID	internal	Diagnostics			text			both						test harness
 DM_TEST_KEYRACE	developer	Diagnostics			text			both						
 DM_TEST_KILL_AT	developer	Diagnostics			text			both						
 DM_TEST_PRESENT_LAG	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_HOLD_MS	developer	Diagnostics			text			both						
 DM_TEST_SWKBD_LAG_MS	developer	Diagnostics			text			both						
-DM_TEST_TRANSFORM_FEEDBACK	internal	Diagnostics			text			both						test harness
 DM_THERMAL_CAP	internal	Game			text			both						Mac, iOS; Android: a profile's thermal_cap [PEANUTS]
 DM_THR	developer	Diagnostics			text			both						
 DM_TIME	developer	Game			text			both						
