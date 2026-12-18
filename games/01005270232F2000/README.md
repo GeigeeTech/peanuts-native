@@ -1,8 +1,15 @@
 # Octopath Traveler 0 (`01005270232F2000`)
 
-Update 1.0.5 (v327680) over the base game, an XCI; SDK 19.3.13. Square Enix, Unreal Engine 5 (the paged global distance field shaders and the LowLevelTasks task system) on its mobile renderer (`SF_GLSL_SWITCH_MOBILE` shaders), NVN, CRIWARE sound and movies. Modules `main`, `subsdk0` (the movie library, which `main` imports from) and `sdk`. Plays on the iPhone at 60 fps (30 on the Switch) by the host's writes of Unreal's frame limits.
+Update 1.0.5 (v327680) over the base game, an XCI; SDK 19.3.13. Update 1.0.6 (v393216) is registered too: see [Update 1.0.6](#update-106). Square Enix, Unreal Engine 5 (the paged global distance field shaders and the LowLevelTasks task system) on its mobile renderer (`SF_GLSL_SWITCH_MOBILE` shaders), NVN, CRIWARE sound and movies. Modules `main`, `subsdk0` (the movie library, which `main` imports from) and `sdk`. Plays on the iPhone at 60 fps (30 on the Switch) by the host's writes of Unreal's frame limits.
 
 Status: brought up on the Mac through character creation and the story opening into free play (26 minutes from a fresh save with no red line, 2.74 GB resident). Playable on an iPhone: 30 fps through character creation, name entry and the story opening, no audio underruns, three saves, a footprint of about 2.35 GB after 3.4 minutes; it plays at 60 fps on an iPhone too (`fps_target 60`). Battles are not tested yet.
+
+## Update 1.0.6
+
+- Update 1.0.6 (`v393216`, 2.6 GB) has a new `main` (`7a3ac38d…`); `subsdk0` (`ca7f78a0…`) and `sdk` (`7bba185a…`) are 1.0.5's (read from the update's ExeFS, 2026-12-17). So the `sdk` node area cut serves it unchanged, and so do the rewriter's Unreal rules (`ue_malloc.py`, `ue_region.py`, `ue_cvar.py`), which find their places without a build ID. `package` moves to 1.0.6, the newest build row (`check-profiles.sh`).
+- **Frame rate.** FPSLocker Warehouse has no config for this `main` (2026-12-17). Its two writes for 1.0.5 are `r.VSync` and `t.MaxFPS`, each at the variable's `TAutoConsoleVariable` + 0x10, its value pointer. `ue_cvar.py`, given `r.VSync` as well as its own names, finds both objects in 1.0.6's `main` by their registered names: `r.VSync` at `main+0x6c666d8` and `t.MaxFPS` at `main+0x7c888d0`. So 1.0.6's rows are `0x6c666e8` and `0x7c888e0`, each 0x14ff0 past 1.0.5's. The same search on DRAGON QUEST XI S 1.0.4 gives that game's two reviewed rows exactly (`0x7879500`, `0x8501c48`).
+- **Picture shapes.** 1.0.6's `main` has one 16/9 float word, at `m0x564d37c` (1.0.5's one is at `m0x563cacc`), so it gets the same single `ratio_f32` row. Untested, as 1.0.5's is.
+- **Shaders.** The tables are 1.0.5's, and 1.0.6's were not compared with them: its shaders are Oodle-compressed, which needs the game's own decoder in the Mac host or the ooz check. `shader_versions` stays 1.0.5, so a 1.0.6 dump builds its shader tables from its own files.
 
 ## What it needs
 
@@ -96,6 +103,7 @@ General host changes first needed here; each applies to every game (or every Unr
 
 ## Open
 
+- Update 1.0.6 has not been run on a device: Prepare, the frame rate caps, Fill and play on 1.0.6 are untested.
 - The engine region's gate (2.81 GB instead of the 2 GB `game_args` gave) has not been run on this game yet: the `[mem] Unreal's engine region` line in a boot's log shows it.
 - Battles are not tested yet.
 - Shader decode counts and times differ between sources: `peanuts-docs/development/development.md` says 10,324 shaders decoded in about 10 s; `games/README.md` says 10,596 shaders in 2 s (10,596 is the two archives' total, 1,219 + 9,377; 10,324 the unique count).
@@ -103,6 +111,6 @@ General host changes first needed here; each applies to every game (or every Unr
 
 ## Android FPSLocker method
 
-The owner prefers the [matching FPSLocker Warehouse config](https://github.com/masagrator/FPSLocker-Warehouse/blob/v4/SaltySD/plugins/FPSLocker/patches/01005270232F2000/9FE60A212CFF9B9A.yaml). Reviewed `fpslocker` rows in game.tsv now apply that config's memory writes for this exact main build on Android: r.VSync off, t.MaxFPS follows the selected cap, and the dynamic-resolution frame budget follows it where the config specifies one. The generic host's [restricted evaluator](../../peanuts-docs/reference/frame-rate.md#reviewed-fpslocker-warehouse-memory-writes-on-android) takes precedence over its legacy UE limiter writes. No executable patch or shader rebuild is needed.
+The owner prefers the [matching FPSLocker Warehouse config](https://github.com/masagrator/FPSLocker-Warehouse/blob/v4/SaltySD/plugins/FPSLocker/patches/01005270232F2000/9FE60A212CFF9B9A.yaml). Reviewed `fpslocker` rows in game.tsv now apply that config's memory writes for this exact main build on Android (1.0.6's two rows are the same writes at that build's addresses: [Update 1.0.6](#update-106)): r.VSync off, t.MaxFPS follows the selected cap, and the dynamic-resolution frame budget follows it where the config specifies one. The generic host's [restricted evaluator](../../peanuts-docs/reference/frame-rate.md#reviewed-fpslocker-warehouse-memory-writes-on-android) takes precedence over its legacy UE limiter writes. No executable patch or shader rebuild is needed.
 
 Default target is 60; experimental 90/120 choices use a high-refresh screen. A target is not a performance guarantee, and complete gameplay-speed/physics coverage above 60 is unverified. Bounded Android/Turnip validation at the 120 target: about 117.7–118.6 fps in the indoor playable scene, 131.8 s wall with no recorded crash. Other areas, combat and full game-speed/physics correctness above 60 remain unverified. Other platforms retain the existing method described above.
