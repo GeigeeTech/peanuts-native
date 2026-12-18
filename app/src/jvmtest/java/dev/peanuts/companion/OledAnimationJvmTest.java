@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import java.io.ByteArrayOutputStream;
 

@@ -27,6 +27,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Map;
 import dev.peanuts.Bridge;
+import dev.peanuts.PeanutsPrefs;
 
 /**
  * The companion page: CompanionPresentation shows it on the second display, CompanionScreen on the built-in one when Swap screens moved the game to the other

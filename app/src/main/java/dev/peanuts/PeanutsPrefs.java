@@ -12,6 +12,7 @@ import java.util.Locale;
 
 import dev.peanuts.ui.StatsConfig;
 import dev.peanuts.companion.Companion;
+import dev.peanuts.companion.CompanionIdle;
 
 /**
  * Peanuts Native's own settings (SharedPreferences "peanuts", never upstream's "prefs"): the setup (keys, firmware, the library's folders) and what the user chose per

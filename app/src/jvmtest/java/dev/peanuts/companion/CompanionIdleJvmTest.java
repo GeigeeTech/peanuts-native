@@ -1,5 +1,5 @@
 // CompanionIdle on the JVM (tests/test_companion_oled.py): OLED protection's timing and the line's places; prints "ok <n>" or throws
-package dev.peanuts;
+package dev.peanuts.companion;
 
 public final class CompanionIdleJvmTest {
     private static int n;

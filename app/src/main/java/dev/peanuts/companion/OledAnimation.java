@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /**
  * Your own animation for OLED protection (Settings › Screens › Animation, dev.peanuts.ui.OledAnimationUi), played in place of the ring on the companion's black

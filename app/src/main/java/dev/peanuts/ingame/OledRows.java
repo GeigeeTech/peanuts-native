@@ -15,15 +15,15 @@ import java.util.function.IntFunction;
 
 /**
  * The quick menu's Display tab: the companion's OLED protection for the running game, while its companion has a screen of its own
- * (dev.peanuts.Companion.oledOffered). Three rows, this game's own choices, applied at once: On (off while the screen is black brings the page back), Black
- * after (dev.peanuts.CompanionIdle.MINUTES) and Animation loops (CompanionIdle.LOOPS). The tab's own look (dev.peanuts.app.SidePanel's heading and
+ * (dev.peanuts.companion.Companion.oledOffered). Three rows, this game's own choices, applied at once: On (off while the screen is black brings the page back), Black
+ * after (dev.peanuts.companion.CompanionIdle.MINUTES) and Animation loops (CompanionIdle.LOOPS). The tab's own look (dev.peanuts.app.SidePanel's heading and
  * note, HudSettings' row of choices), which PanelPolish gives the menus; SidePanel.display calls it before the CRT filter.
  */
 public final class OledRows {
     private OledRows() {}
 
     public static void rows(Activity a, LinearLayout box) {
-        if (!dev.peanuts.Companion.oledOffered(a)) return;
+        if (!dev.peanuts.companion.Companion.oledOffered(a)) return;
         TextView h = new TextView(a);
         h.setText("OLED protection");
         h.setTypeface(Typeface.DEFAULT_BOLD);
@@ -33,16 +33,16 @@ public final class OledRows {
 
         CheckBox on = new CheckBox(a);
         on.setText("On");
-        on.setChecked(dev.peanuts.Companion.oled(a));
+        on.setChecked(dev.peanuts.companion.Companion.oled(a));
         box.addView(on);
-        RadioGroup minutes = choice(a, box, "Black after", dev.peanuts.CompanionIdle.MINUTES, m -> m + " min",
-                dev.peanuts.Companion.oledMinutes(a), m -> dev.peanuts.Companion.oledMinutes(a, m));
-        RadioGroup loops = choice(a, box, "Animation loops", dev.peanuts.CompanionIdle.LOOPS, String::valueOf,
-                dev.peanuts.Companion.oledLoops(a), n -> dev.peanuts.Companion.oledLoops(a, n));
+        RadioGroup minutes = choice(a, box, "Black after", dev.peanuts.companion.CompanionIdle.MINUTES, m -> m + " min",
+                dev.peanuts.companion.Companion.oledMinutes(a), m -> dev.peanuts.companion.Companion.oledMinutes(a, m));
+        RadioGroup loops = choice(a, box, "Animation loops", dev.peanuts.companion.CompanionIdle.LOOPS, String::valueOf,
+                dev.peanuts.companion.Companion.oledLoops(a), n -> dev.peanuts.companion.Companion.oledLoops(a, n));
         enable(minutes, on.isChecked());
         enable(loops, on.isChecked());
         on.setOnCheckedChangeListener((b, checked) -> {
-            dev.peanuts.Companion.oled(a, checked);
+            dev.peanuts.companion.Companion.oled(a, checked);
             enable(minutes, checked);
             enable(loops, checked);
         });

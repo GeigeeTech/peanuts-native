@@ -5,8 +5,8 @@ import android.app.Dialog;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 
-import dev.peanuts.CompanionIdle;
-import dev.peanuts.OledCover;
+import dev.peanuts.companion.CompanionIdle;
+import dev.peanuts.companion.OledCover;
 import dev.peanuts.PeanutsPrefs;
 
 /**

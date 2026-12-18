@@ -15,7 +15,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-import dev.peanuts.OledAnimation;
+import dev.peanuts.companion.OledAnimation;
 import dev.peanuts.PeanutsPrefs;
 
 /**

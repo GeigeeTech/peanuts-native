@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 /**
  * OLED protection for a companion on a screen of its own (CompanionPage; Settings › Screens › OLED protection, on by default on the AYN Thor

@@ -1,4 +1,4 @@
-package dev.peanuts;
+package dev.peanuts.companion;
 
 import android.content.Context;
 import android.graphics.drawable.AnimatedImageDrawable;
@@ -10,6 +10,8 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
+
+import dev.peanuts.PeanutsPrefs;
 
 /**
  * OLED protection's black screen (CompanionIdle): pure black (the panel's pixels off), its line and its animation in the centre, round after round. The

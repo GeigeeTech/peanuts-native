@@ -158,17 +158,17 @@ public final class LibrarySettings {
             bright.view.setOnClickListener(v -> bright.toggle.toggle());
             card.addView(bright.view);
             // OLED protection: on by default on the AYN Thor, off elsewhere; on, a companion on a screen of its own goes black after a minute without a touch
-            // (dev.peanuts.CompanionIdle). The in-game menu's Display tab keeps a game's own choice
+            // (dev.peanuts.companion.CompanionIdle). The in-game menu's Display tab keeps a game's own choice
             PUi.Setting oled = new PUi.Setting(a, "", "OLED protection", null).value("The companion's screen goes black when it is not touched")
                     .toggle(a, PeanutsPrefs.companionOled(a), (b, on) -> { Feel.toggled(b, on); PeanutsPrefs.companionOled(a, on); });
             oled.view.setOnClickListener(v -> oled.toggle.toggle());
             card.addView(oled.view);
-            // OLED protection's own choices (dev.peanuts.CompanionIdle): the wait without a touch, and how many times its ring plays before its line comes back
-            numberRow(a, card, "Black after", dev.peanuts.CompanionIdle.MINUTES, m -> dev.peanuts.CompanionIdle.minutesLabel(m) + " without a touch",
+            // OLED protection's own choices (dev.peanuts.companion.CompanionIdle): the wait without a touch, and how many times its ring plays before its line comes back
+            numberRow(a, card, "Black after", dev.peanuts.companion.CompanionIdle.MINUTES, m -> dev.peanuts.companion.CompanionIdle.minutesLabel(m) + " without a touch",
                     PeanutsPrefs.companionOledMinutes(a), m -> PeanutsPrefs.companionOledMinutes(a, m));
-            numberRow(a, card, "Animation loops", dev.peanuts.CompanionIdle.LOOPS, n -> dev.peanuts.CompanionIdle.loopsLabel(n) + ", then the text",
+            numberRow(a, card, "Animation loops", dev.peanuts.companion.CompanionIdle.LOOPS, n -> dev.peanuts.companion.CompanionIdle.loopsLabel(n) + ", then the text",
                     PeanutsPrefs.companionOledLoops(a), n -> PeanutsPrefs.companionOledLoops(a, n));
-            // OLED protection's animation (dev.peanuts.OledAnimation): the ring, or your own animated GIF or WebP, one for every game (OledAnimationUi)
+            // OLED protection's animation (dev.peanuts.companion.OledAnimation): the ring, or your own animated GIF or WebP, one for every game (OledAnimationUi)
             PUi.Setting anim = new PUi.Setting(a, "", "Animation", null).chevron(a).value(OledAnimationUi.label(a));
             anim.view.setOnClickListener(Haptics.on(Haptics.Word.TICK, v -> OledAnimationUi.choose(a, anim)));
             card.addView(anim.view);
