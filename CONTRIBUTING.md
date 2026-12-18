@@ -2,8 +2,8 @@
 
 Peanuts Native is built on [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) and adds a second-screen
 companion for dual-screen Android handhelds. It is no longer synced from Banana Native: it was detached on 2026-12-02
-and is developed on its own from there, so no `PEANUTS` markers or upstream edit rows are needed. The `PEANUTS`
-comments already in the code stay; leave them as they are. Read `PEANUTS.md` at the repository root first. Where
+and is developed on its own from there, so no `PEANUTS` markers or upstream edit rows are needed, and the old ones were
+taken out of the comments on 2026-12-18. Read `PEANUTS.md` at the repository root first. Where
 Peanuts code hooked into the files that came from Banana Native is recorded in [hooks.md](peanuts-docs/development/hooks.md), and the
 day-by-day status log of what's been built and verified on the Thor is [status-log.md](peanuts-docs/project/status-log.md).
 
@@ -169,7 +169,7 @@ say in the PR which ran ([Checking a change for Android](peanuts-docs/agents/06-
 by what the change touches: [Before you open a pull request](peanuts-docs/agents/06-dev-loop.md#7-before-you-open-a-pull-request)).
 
 1. **Unit tests**: `make -C engine/gfx/tests GAME=<id> run` when the change reaches graphics or the shader chain. For the host,
-   `make -C engine/host/tests GAME=<id> run` does not build every target on Linux: build and run the tests of the code you
+   `make -C engine/host/tests GAME=<id> run` (on Linux it skips the tests that build on no machine today and says so), or the tests of the code you
    changed by name (`make -C engine/host/tests GAME=<id> build/t_android_<name>`, then run that file). No `-no-pie`, no AddressSanitizer leak detection, no Linux-only flags such as
    `MAP_FIXED_NOREPLACE`.
 2. **Python tests**: `DM_GAME=<id> python3 -m unittest discover -s packer/tests`. They include the launcher's JVM

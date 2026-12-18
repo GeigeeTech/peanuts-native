@@ -139,7 +139,7 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('Settings \u203a', rows, 'all three here, nothing sent to Settings')
         side = (APP / 'main/java/dev/peanuts/app/SidePanel.java').read_text(encoding='utf-8')
         display = side[side.index('private void display() {'):side.index('private void controls() {')]
-        self.assertIn('dev.peanuts.ingame.OledRows.rows(act, box);   // PEANUTS:', display, "on the Display tab, a one-line hook in upstream's file")
+        self.assertIn('dev.peanuts.ingame.OledRows.rows(act, box);   // the companion', display, "on the Display tab, a one-line hook in upstream's file")
         self.assertLess(display.index('OledRows.rows('), display.index('head("CRT filter")'), 'its own section, before the CRT filter')
         self.assertNotIn('OLED', (PEANUTS / 'ingame/PeanutsTab.java').read_text(encoding='utf-8'), 'no longer on the Peanuts tab')
         hud = (PEANUTS / 'overlay/HudSettings.java').read_text(encoding='utf-8')
