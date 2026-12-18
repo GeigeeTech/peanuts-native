@@ -2,9 +2,16 @@
 
 <!-- PEANUTS: local Android bring-up profile. -->
 
-Switch update 1.0.3 (`v327680`), Nintendo SDK 21.4.4, ARM64, NVN. `main` imports Nintendo's movie module (`subsdk0`); the host supplies `rtld`. The NPDM declares 16 MiB of system resources. Before `nnMain`, the game requests a `0x81200000`-byte heap and an `0x2d1400000`-byte address region after roughly 1 GiB of SDK allocations. The profile reserves 2.25 GiB for the heap and 16 GiB of virtual address space for alias mappings; the provisional 128 MiB heap and 4.375 GiB alias caps stopped startup.
+Switch update 1.0.3 (`v327680`) and update 1.0.5 (`v458752`, see [Update 1.0.5](#update-105)), Nintendo SDK 21.4.4, ARM64, NVN. `main` imports Nintendo's movie module (`subsdk0`); the host supplies `rtld`. The NPDM declares 16 MiB of system resources. Before `nnMain`, the game requests a `0x81200000`-byte heap and an `0x2d1400000`-byte address region after roughly 1 GiB of SDK allocations. The profile reserves 2.25 GiB for the heap and 16 GiB of virtual address space for alias mappings; the provisional 128 MiB heap and 4.375 GiB alias caps stopped startup.
 
-**Android status: bring-up.** Native boot, controllable gameplay in Rolent, audio, saving and manual reload were exercised on a Retroid Pocket Flip 2 (Adreno 650, Turnip T30). At unchanged graphics settings, the rebuilt Vulkan pack measured 48.40 displayed FPS over 67.827 seconds at the Rolent gate (2,496 single-refresh and 787 double-refresh intervals), up from about 35 before the pacing change below. Locked 60 FPS and texture stability throughout the city are not verified. Use a dump with update 1.0.3. The default Android profile roster includes Trails; pass `-PnxGames=01007A2027548000` for a Trails-only build. The base release is not registered.
+**Android status: bring-up.** Native boot, controllable gameplay in Rolent, audio, saving and manual reload were exercised on a Retroid Pocket Flip 2 (Adreno 650, Turnip T30). At unchanged graphics settings, the rebuilt Vulkan pack measured 48.40 displayed FPS over 67.827 seconds at the Rolent gate (2,496 single-refresh and 787 double-refresh intervals), up from about 35 before the pacing change below. Locked 60 FPS and texture stability throughout the city are not verified. Use a dump with update 1.0.3 or 1.0.5. The default Android profile roster includes Trails; pass `-PnxGames=01007A2027548000` for a Trails-only build. The base release is not registered.
+
+## Update 1.0.5
+
+- Update 1.0.5 (`v458752`) has a new `main` (`8e4e0e0b…`); `subsdk0` (`fc537f0b…`) and `sdk` (`148394…`) are 1.0.3's (read from the update's ExeFS, 2026-12-17). No profile row is keyed to `main`'s build, so its build row is the whole code change. `package` moves to 1.0.5, the newest build row (`check-profiles.sh`).
+- **Shaders.** A full split of the base game with 1.0.5 on a PC (134,632 RomFS files) made 1.0.3's tables: the same 11,340 shaders (2,116 vertex, 9,181 pixel, 43 compute), with `shader_facts.tsv` and `shader_pairs.tsv` byte for byte and `shader_map.tsv` the same in every key, stage and package. Only the source column of `main`'s 18 shaders differs, as they sit at other offsets in the new `main`. So `shader_versions` lists both versions. The phone's targeted split (`DM_SPLIT_TARGETED=1`) on the same dump read 29,366 files in 42 s and printed `its tables match the profile for v458752`.
+- The two Turnip fixes below are keyed to shader keys that 1.0.5 keeps: the shadow-cache stitch (`eb824d256484ca7f`, a shader in `main`) and the terrain normal (`8094803e3085cb63`).
+- Not run on a device yet: Prepare, play and the frame rate on 1.0.5 are untested.
 
 ## Rewrite and shaders
 

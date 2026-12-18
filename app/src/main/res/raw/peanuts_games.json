@@ -4257,13 +4257,18 @@
       "profile_name": "Trails in the Sky 2nd Chapter",
       "builds": [
         {
+          "version": "v458752",
+          "number": 458752,
+          "display": "1.0.5"
+        },
+        {
           "version": "v327680",
           "number": 327680,
           "display": "1.0.3"
         }
       ],
-      "readme_update": "1.0.3",
-      "package": "v327680",
+      "readme_update": "1.0.3, 1.0.5",
+      "package": "v458752",
       "companion": false,
       "since": "0.1.6",
       "contributors": [
