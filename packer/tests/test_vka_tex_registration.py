@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-SOURCE = REPO / 'engine/gfx/vk_android/vka_tex.c'
+SOURCE = REPO / 'engine/gfx/vk_android/vka_tex_desc.c'
 PRELUDE = r'''
 #include <assert.h>
 #include <pthread.h>
@@ -86,7 +86,7 @@ class TextureRegistration(unittest.TestCase):
             path = Path(tmp)
             (path / 'registration.c').write_text(PRELUDE + functions + MAIN)
             build = subprocess.run([cc, '-std=c11', '-O1', '-fsanitize=undefined', '-fno-sanitize-recover=all',
-                                    '-pthread', '-I', str(SOURCE.parent),  # PEANUTS(upstream-candidate): vka_treg.h
+                                    '-pthread', '-I', str(SOURCE.parent),  # vka_treg.h
                                     str(path / 'registration.c'), '-o', str(path / 'registration')],
                                    capture_output=True, text=True)
             self.assertEqual(build.returncode, 0, build.stderr)
