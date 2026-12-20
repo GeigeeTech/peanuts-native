@@ -2,8 +2,8 @@
 
 Peanuts Native is built on [Banana Native](https://git.eden-emu.dev/moceure/BananaNative) and adds a second-screen
 companion for dual-screen Android handhelds. It is no longer synced from Banana Native: it was detached on 2026-12-02
-and is developed on its own from there, so no `PEANUTS` markers or upstream edit rows are needed. The `PEANUTS`
-comments already in the code stay; leave them as they are. Read `PEANUTS.md` at the repository root first. Where
+and is developed on its own from there, so no `PEANUTS` markers or upstream edit rows are needed, and the old ones were
+taken out of the comments on 2026-12-18. Read `PEANUTS.md` at the repository root first. Where
 Peanuts code hooked into the files that came from Banana Native is recorded in [hooks.md](peanuts-docs/development/hooks.md), and the
 day-by-day status log of what's been built and verified on the Thor is [status-log.md](peanuts-docs/project/status-log.md).
 
@@ -40,8 +40,9 @@ New code goes in Peanuts-only places where that fits:
 A change to a file that came from Banana Native is fine when that is where it belongs. Keep it to what the change
 needs: don't reformat or restyle code you didn't otherwise need to touch.
 
-Settings go through the app's own mechanisms: `env.txt` keys prefixed `PN_*`, lines
-over `DM_CTL`. Don't add a new settings UI inside an upstream class.
+Settings go through the app's own mechanisms: `env.txt` switches named `DM_<AREA>_<NAME>`, lines
+over `DM_CTL`. Don't add a new settings UI inside an upstream class. What new files, functions and switches are named:
+[naming.md](peanuts-docs/development/naming.md).
 
 ## The shader chain is one thing, not two
 

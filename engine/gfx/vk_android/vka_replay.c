@@ -1,6 +1,6 @@
 // The frame replayer on the phone: replays a frame captured with DM_NVN_CAPTURE on Android (vka_capture.c) against this build's Vulkan replay, without the game, and compares the
 // presented frame with the live one. It walks the capture as the removed Apple replayer did: the same chunk walk and record relocation (nvn_capture.c), the replay's own
-// gpb_* entry points (vka_*.c) and hle_nvn.c's side tables through two setters. It lives in libnxhost.so (nxhost_replay); app/host/nxreplay.c is the executable that runs it
+// gpb_* entry points (vka_*.c) and the NVN layer's side tables (nvn_pool.c, nvn_dpool.c) through two setters. It lives in libnxhost.so (nxhost_replay); app/host/nxreplay.c is the executable that runs it
 // from adb shell (peanuts-docs/development/android/TESTING.md "Frame capture and replay"):
 //   nxreplay <capture> [--warm n] [--repeat n] [--max-pixels n] [--png path | --no-png] [--list] [--dump serial,...] [--dump-rt] [--dump-gpu] [--out dir] [--no-flip] [--sync]
 // --warm n: n replays in one process, each after the one before (pipelines and images made by the first are kept: the steady-state time); --repeat n: n fresh processes.
@@ -12,7 +12,7 @@
 #include "../nvn/nvn_gpu.h"
 #include "../nvn/nvn_dirty.h"
 #include "../nvn/nvn_hmap.h"
-void nvn_pool_note(const void *pool);   // hle_nvn.c: the replay reads pools only through the live pool table
+void nvn_pool_note(const void *pool);   // nvn_pool.c: the replay reads pools only through the live pool table
 #include "../nvn/dmsh_chain.h"
 #include <fcntl.h>
 #include <spawn.h>
@@ -83,7 +83,7 @@ static const char *head_get(const char *head, size_t n, const char *key, char *o
 }
 // The live run's DM_* settings, so the replay takes the same paths; a setting given to the replayer wins. The app's own folders, input and watchdogs stay out
 static void apply_env(const char *head, size_t n) {
-    static const char *const skip[] = {"DM_NVN_SHOT", "DM_NVN_TSV", "DM_KEYS", "DM_CTL", "DM_WINDOW", "DM_TEMP", "DM_SAVE", "DM_ROOT", "DM_ROMFS", "DM_AOC_DIR", "DM_WATCH",
+    static const char *const skip[] = {"DM_NVN_TSV", "DM_KEYS", "DM_CTL", "DM_TEMP", "DM_SAVE", "DM_ROOT", "DM_ROMFS", "DM_AOC_DIR", "DM_WATCH",
                                        "DM_VK_PCACHE", "DM_VK_SHLIB", "DM_BUILD_COMMIT", "DM_REC", "DM_OVERLAY", "DM_VK_FG", "DM_LSFG"};
     for (size_t i = 0; i < n;) {
         const char *e = memchr(head + i, '\n', n - i); size_t ln = e ? (size_t)(e - head - i) : n - i;
@@ -132,7 +132,7 @@ static void map_region(uint32_t idx, const cap_regn *h, const uint8_t *bytes) {
 }
 static int rp_pools_added;
 static nvn_hmap g_seen_pool = {.klen = 8};
-static void add_pools(const uint8_t *d, size_t n) {   // the replay's pool list, as hle_nvn.c registers a pool (MemoryPoolInitialize)
+static void add_pools(const uint8_t *d, size_t n) {   // the replay's pool list, as nvn_pool.c registers a pool (MemoryPoolInitialize)
     for (size_t o = 0; o + sizeof(cap_padd) <= n; o += sizeof(cap_padd)) {
         cap_padd a; memcpy(&a, d + o, sizeof a);
         if (!dec_addr(NULL, &a.mem, 0, 0) || !a.mem) RFAIL("a pool lies in no captured region");
@@ -196,7 +196,7 @@ extern uint64_t vka_n_rp;
 __attribute__((visibility("default"))) int nxhost_replay(int argc, char **argv) {
     const char *path = NULL, *png = NULL, *maxpx_arg = "0", *dump = NULL, *outdir = NULL; int repeat = 1, warm = 1, index = 1, nopng = 0, list = 0, dump_rt = 0, dump_gpu = 0, flip = -1, sync = 0;
     setvbuf(stdout, NULL, _IOLBF, 0); crash_install();
-#ifdef DM_RUNTIME_PROFILE   // PEANUTS: the generic host's nxreplay needs a profile too - the DM_GAME_ID check below reads it
+#ifdef DM_RUNTIME_PROFILE   // the generic host's nxreplay needs a profile too - the DM_GAME_ID check below reads it
     { const char *pp = getenv("DM_PROFILE_PATH");
       if (!pp || !*pp) { fprintf(stderr, "DM_RUNTIME_PROFILE build with no DM_PROFILE_PATH: nxreplay has no game profile to load\n"); return 2; }
       const char *err = profile_rt_load(pp);
