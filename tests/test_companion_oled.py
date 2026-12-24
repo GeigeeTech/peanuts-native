@@ -110,6 +110,7 @@ class Wiring(unittest.TestCase):
         ring = read('companion/CompanionRing.java')
         self.assertIn('paint.setColor(0xFFFFFFFF);', ring, 'only white')
         self.assertIn('CompanionIdle.ringArc(ms)', ring)
+        self.assertNotIn('new ', ring[ring.index('protected void onDraw('):], 'nothing is made for each frame')
         self.assertNotIn('Bitmap', ring, 'drawn, no picture')
         frame = cover[cover.index('public void frame('):cover.index('public void stopAnimation()')]
         self.assertIn('if (ra > 0f) ring.at(idle.ringMs(since));', frame, 'it is drawn only while it shows')

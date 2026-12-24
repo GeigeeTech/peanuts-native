@@ -58,12 +58,13 @@ public final class CompanionIdleJvmTest {
         eq(1f, CompanionIdle.coverAlpha(0, false));
         eq(0f, CompanionIdle.coverAlpha(-1, true));
 
-        // a round, as the Persona 5 Royal page's: 10,940 ms; the line in 250 ms, held 4 s, out 250 ms, then the ring for 6,440 ms; then the line again
+        // a round: 9,900 ms; the line in 250 ms, held 4 s, out 250 ms, then the ring for 5,400 ms; then the line again
         long f = CompanionIdle.COVER_FADE_MS, tf = CompanionIdle.TEXT_FADE_MS, hold = CompanionIdle.TEXT_HOLD_MS, text = CompanionIdle.TEXT_MS;
         long rf = CompanionIdle.RING_FADE_MS, ring = CompanionIdle.RING_MS;
         CompanionIdle r1 = new CompanionIdle(0);   // the defaults: one loop a round
         long cycle = r1.cycleMs();
-        eq(10_940L, cycle);
+        eq(9_900L, cycle);
+        yes(ring > CompanionIdle.TEXT_MS, "the line, which stands still, shows less than half the time");
         eq(4_500L, text);
         eq(cycle, text + ring);
         // the line: none while the cover fades in, then in, held, out
@@ -99,27 +100,29 @@ public final class CompanionIdleJvmTest {
         eq(0f, r1.textAlpha(f + tf + hold, false));
         eq(0f, r1.ringAlpha(f + text + ring / 2, false));
 
-        // the ring's arc: from nothing at the top, drawn round to a full circle at half time, then its tail follows round until nothing is left
-        float[] arc = CompanionIdle.ringArc(0);
-        eq(0f, arc[0]);
-        eq(0f, arc[1]);
-        arc = CompanionIdle.ringArc(ring / 4);
-        eq(0f, arc[0]);
-        eq(180f, arc[1]);   // eased: half the way at half its time
-        arc = CompanionIdle.ringArc(ring / 2);
-        eq(0f, arc[0]);
-        eq(360f, arc[1]);
-        arc = CompanionIdle.ringArc(ring * 3 / 4);
-        eq(180f, arc[0]);
-        eq(180f, arc[1]);
-        arc = CompanionIdle.ringArc(ring);
-        eq(360f, arc[0]);
-        eq(0f, arc[1]);
-        yes(CompanionIdle.ringArc(ring / 20)[1] < 360f / 20, "eased: slow at its start");
-        float last = -1f;
-        for (long t = 0; t <= ring / 2; t += 10) { float sw = CompanionIdle.ringArc(t)[1]; yes(sw >= last, "it only grows while it draws, at " + t); last = sw; }
-        for (long t = ring / 2; t <= ring; t += 10) { float[] r = CompanionIdle.ringArc(t); yes(Math.abs(r[0] + r[1] - 360f) < 0.01f, "its head stays at the top while it clears, at " + t); }
-        eq(360f, CompanionIdle.ringArc(ring + 500)[0]);   // past its time: cleared
+        // the ring's arc: a spin grows from nothing at the top to a full circle at half time, then its tail catches up until nothing is left, and the whole
+        // ring turns once meanwhile; three spins a loop
+        long spin = CompanionIdle.RING_SPIN_MS;
+        eq(1_800L, spin);
+        eq(3 * spin, ring);
+        eq("[0.0, 0.0]", java.util.Arrays.toString(CompanionIdle.ringArc(0)));
+        for (int k = 0; k < 3; k++) {
+            eq("[90.0, 180.0]", java.util.Arrays.toString(CompanionIdle.ringArc(k * spin + spin / 4)));   // a quarter turn, half drawn
+            eq("[180.0, 360.0]", java.util.Arrays.toString(CompanionIdle.ringArc(k * spin + spin / 2)));
+            eq("[450.0, 180.0]", java.util.Arrays.toString(CompanionIdle.ringArc(k * spin + spin * 3 / 4)));
+            eq("[0.0, 0.0]", java.util.Arrays.toString(CompanionIdle.ringArc(k * spin)));   // each spin starts from nothing at the top
+        }
+        float head = -1f, tail = -1f;
+        for (long t = 0; t < spin; t += 10) {
+            float[] r = CompanionIdle.ringArc(t);
+            yes(r[1] >= 0f && r[1] <= 360f, "no more than a circle, at " + t);
+            yes(r[0] > tail && r[0] + r[1] > head, "both ends always move on, at " + t);
+            tail = r[0];
+            head = r[0] + r[1];
+        }
+        yes(CompanionIdle.ringArc(spin - 1)[1] < 1f, "a spin ends empty");
+        eq(0f, CompanionIdle.ringArc(ring)[1]);   // past its time: cleared
+        eq(0f, CompanionIdle.ringArc(ring + 500)[1]);
         eq(0f, CompanionIdle.ringArc(-5)[1]);
 
         // Black after: 1, 2, 5 or 10 minutes; anything else stored is the default

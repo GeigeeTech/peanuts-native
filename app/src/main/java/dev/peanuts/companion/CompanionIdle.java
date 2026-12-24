@@ -6,7 +6,7 @@ package dev.peanuts.companion;
  * still for minutes while a game is played on the controller, which marks an OLED panel. After the wait Settings › Screens › Black after sets
  * ({@link #MINUTES}, a minute by default) without a touch on the page the screen goes black (pure black: an OLED panel's pixels are off) and the same round
  * comes again and again, as the Persona 5 Royal companion's own OLED protection does: a short line in the centre that says how to bring the page back fades
- * in, stays and fades out, then a thin white ring draws itself and clears ({@link #ringArc}) as many times as Settings › Screens › Animation loops says
+ * in, stays and fades out, then a white ring spins ({@link #ringArc}) as many loops as Settings › Screens › Animation loops says
  * ({@link #LOOPS}, once by default), and the line comes back ({@link #cycleMs} a round). Only touches on the page count; the controller belongs to the game.
  * Each touch starts the wait over. The first tap on the black screen brings the page back and goes no further, so it presses nothing on the page.
  * <p>
@@ -21,8 +21,9 @@ public final class CompanionIdle {
     public static final long COVER_FADE_MS = 300L;
     /** The line's fades (in, and out) and the time it stays between them */
     public static final long TEXT_FADE_MS = 250L, TEXT_HOLD_MS = 4_000L;
-    /** The ring after the line: its fades (before its first loop and after its last) and one loop (the time of the Persona 5 Royal page's animation) */
-    public static final long RING_FADE_MS = 250L, RING_MS = 6_440L;
+    /** The ring after the line: its fades (before its first loop and after its last), one spin, and one loop of three spins. The spin is quick; the loop is
+     *  longer than the line's showing, so the line, which stands still, is not lit most of the time */
+    public static final long RING_FADE_MS = 250L, RING_SPIN_MS = 1_800L, RING_MS = 3 * RING_SPIN_MS;
     /** The line's whole showing, fades included */
     public static final long TEXT_MS = TEXT_FADE_MS + TEXT_HOLD_MS + TEXT_FADE_MS;
     public static final String TEXT = "OLED protection. Tap to resume.";
@@ -154,19 +155,21 @@ public final class CompanionIdle {
         return since < COVER_FADE_MS || t < 0 ? -1 : t % loopMs;
     }
 
-    /** The ring's arc ms into a loop, in degrees clockwise from the top: {start, sweep}. The first half it draws itself from the top round to a full
-     *  circle, the second its tail follows round to the top until nothing is left; both eased in and out. A loop ends empty, so the next starts clean */
+    /** The ring's arc ms into a loop, in degrees clockwise from the top: {start (its tail), sweep}; its head is at start + sweep. In the first half of a
+     *  spin the head runs ahead to a full circle, in the second the tail catches up until nothing is left, both eased, while the whole ring turns once at
+     *  an even speed, so it never stands still. A spin ends empty at the top, so the next one starts clean */
     public static float[] ringArc(long ms) {
-        float half = RING_MS / 2f, t = Math.max(0f, Math.min(RING_MS, ms));
-        if (t < half) return new float[] {0f, 360f * ease(t / half)};
-        float e = ease((t - half) / half);
-        return new float[] {360f * e, 360f * (1f - e)};
+        if (ms <= 0 || ms >= RING_MS) return new float[] {0f, 0f};
+        float x = ms % RING_SPIN_MS / (float) RING_SPIN_MS, turn = 360f * x;
+        if (x < 0.5f) return new float[] {turn, 360f * ease(2f * x)};
+        float e = ease(2f * x - 1f);
+        return new float[] {turn + 360f * e, 360f * (1f - e)};
     }
 
-    /** Slow at both ends (smootherstep) */
+    /** A little slower at both ends (smoothstep) */
     static float ease(float x) {
         x = Math.max(0f, Math.min(1f, x));
-        return Math.min(1f, x * x * x * (x * (x * 6f - 15f) + 10f));   // float rounding went a hair past 1 near the end
+        return x * x * (3f - 2f * x);
     }
 
     /** Opacity at t of something shown for length with a fade of fadeMs at each end */
