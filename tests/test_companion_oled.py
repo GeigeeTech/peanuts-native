@@ -131,21 +131,19 @@ class Wiring(unittest.TestCase):
 
     def test_in_game_switch(self):
         rows = (PEANUTS / 'ingame/OledRows.java').read_text(encoding='utf-8')
-        self.assertIn('if (!dev.peanuts.companion.Companion.oledOffered(a)) return;', rows, "shown while the game's companion has a screen of its own")
-        self.assertIn('dev.peanuts.companion.Companion.oled(a, checked)', rows, 'On')
-        self.assertIn('choice(a, box, "Black after", dev.peanuts.companion.CompanionIdle.MINUTES', rows)
-        self.assertIn('dev.peanuts.companion.Companion.oledMinutes(a, m)', rows)
-        self.assertIn('choice(a, box, "Animation loops", dev.peanuts.companion.CompanionIdle.LOOPS', rows)
-        self.assertIn('dev.peanuts.companion.Companion.oledLoops(a, n)', rows)
+        self.assertIn('if (!Companion.oledOffered(a)) return;', rows, "shown while the game's companion has a screen of its own")
+        self.assertIn('Companion.oled(a, on);', rows, 'On')
+        self.assertIn('for (Row r : under) r.setEnabled(on);', rows, 'the two under it follow it')
+        self.assertIn('k.choice(0, "clock", "Black after", "How long without a touch.", names(minutes, ', rows)
+        self.assertIn('i -> Companion.oledMinutes(a, minutes[i])', rows)
+        self.assertIn('k.choice(0, "motion", "Animation loops", "How many times it plays between the lines.", names(loops, ', rows)
+        self.assertIn('i -> Companion.oledLoops(a, loops[i])', rows)
         self.assertNotIn('Settings \u203a', rows, 'all three here, nothing sent to Settings')
         side = (APP / 'main/java/dev/peanuts/app/SidePanel.java').read_text(encoding='utf-8')
         display = side[side.index('private void display() {'):side.index('private void controls() {')]
-        self.assertIn('dev.peanuts.ingame.OledRows.rows(act, box);   // the companion', display, "on the Display tab, a one-line hook in upstream's file")
-        self.assertLess(display.index('OledRows.rows('), display.index('head("CRT filter")'), 'its own section, before the CRT filter')
+        self.assertIn('dev.peanuts.ingame.OledRows.rows(act, k);   // the companion', display, "on the Display tab, a one-line hook in upstream's file")
+        self.assertLess(display.index('OledRows.rows('), display.index('k.section("Filter")'), 'its own section, before the filter')
         self.assertNotIn('OLED', (PEANUTS / 'ingame/PeanutsTab.java').read_text(encoding='utf-8'), 'no longer on the Peanuts tab')
-        hud = (PEANUTS / 'overlay/HudSettings.java').read_text(encoding='utf-8')
-        take = hud[hud.index('java.util.List<View> itemBoxes'):hud.index('for (View v : itemBoxes) box.removeView(v);')]
-        self.assertIn('else if (after) itemBoxes.add(v);', take, "the overlay takes only its own item switches, not the tab's On above it (hidden under Custom)")
         comp = read('companion/Companion.java')
         turn = comp[comp.index('public static void oled(android.content.Context c, boolean on)'):]
         self.assertLess(turn.index('PeanutsPrefs.companionOled(c, id, on);'), turn.index('CompanionPage.oledChanged(c);'), 'stored, then the pages follow it')
