@@ -480,6 +480,9 @@ final class Prepare {
             Object p = Upstream.packRead(pack);
             @SuppressWarnings("unchecked") java.util.List<String> builds = (java.util.List<String>) Upstream.get(p, "builds");
             if (!RuntimeShaderMap.matchesBuild(Kits.tables(c, titleId), titleId, builds)) return false;
+        } catch (IOException e) {   // no tables to compare with: a check that cannot be made never stops a build
+            log("prepare: the shaders of " + titleId + " were not compared with its kit (" + e.getMessage() + ")");
+            return false;
         } catch (ReflectiveOperationException | RuntimeException e) { return false; }   // cannot establish that this map describes the pack
         int missing;
         try { missing = RuntimeShaderMap.missingStatic(Kits.tables(c, titleId), titleId, library); }
@@ -609,7 +612,27 @@ final class Prepare {
             p.on(pct, stepText(si, done, total, stage));
             watch(w, file, step, stage, startedAt, true);
         }
+        p.on(percent.hold(SystemClock.elapsedRealtime()), "Stopping the build");
+        pausePacker();
         throw new BuildListener.Failure("Build cancelled.", BuildListener.CANCELLED);
+    }
+
+    /**
+     * A build with mods was cancelled after it had started the packer on its job: the packer pauses the job and keeps it, as at a normal build's Stop
+     * (BuildService.pausePacker). It ran on to its end, and every later build waited for it. Not when the packer runs another job, which is not this build's
+     * to stop. Waits until the packer has stopped, at most RUN_END_MS: until then it drops a start, so a build of the same mods begun again at once took
+     * this pause for its own and ended
+     */
+    private void pausePacker() {
+        if (otherRuns) return;
+        try {
+            c.startService(Upstream.packPause(c));
+        } catch (ClassNotFoundException | RuntimeException e) {
+            log("prepare: the packer's pause: " + e);
+            return;
+        }
+        long until = SystemClock.elapsedRealtime() + RUN_END_MS;
+        for (Link l = link; l != null && l.service != null && !(l.heard && !l.alive) && SystemClock.elapsedRealtime() < until; l = link) SystemClock.sleep(100);
     }
 
     /**
