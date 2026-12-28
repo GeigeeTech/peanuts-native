@@ -225,8 +225,8 @@ next four-finger tap shows it again. When nothing of the app's is there, the tap
 
 ### Can the companion's screen go black while I am not using it?
 
-Yes, with Settings › Screens › **OLED protection** (on a device with a second screen: on by default on the AYN Thor, off
-on other devices). A companion's page can stay still for a long time while you play on the controller, which can mark an
+Yes, with Settings › Screens › **OLED protection** (on a device with a second screen; off until you turn it
+on). A companion's page can stay still for a long time while you play on the controller, which can mark an
 OLED panel. With the setting on, the companion's screen goes black after a minute without a touch on it, or the time
 you pick in **Black after** (1, 2, 5 or 10 minutes). Each touch on the companion starts the wait over.
 

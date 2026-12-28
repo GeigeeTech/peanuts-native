@@ -1,8 +1,8 @@
 package dev.peanuts.companion;
 
 /**
- * OLED protection for a companion on a screen of its own (CompanionPage; Settings › Screens › OLED protection, on by default on the AYN Thor
- * ({@link #onByDefault}), off elsewhere; the in-game menu's Display tab sets it, its wait and its loops for one game). A companion page holds
+ * OLED protection for a companion on a screen of its own (CompanionPage; Settings › Screens › OLED protection, off by default
+ * on every device; the in-game menu's Display tab sets it, its wait and its loops for one game). A companion page holds
  * still for minutes while a game is played on the controller, which marks an OLED panel. After the wait Settings › Screens › Black after sets
  * ({@link #MINUTES}, a minute by default) without a touch on the page the screen goes black (pure black: an OLED panel's pixels are off) and the same round
  * comes again and again, as the Persona 5 Royal companion's own OLED protection does: a short line in the centre that says how to bring the page back fades
@@ -36,13 +36,6 @@ public final class CompanionIdle {
     private long loopMs = RING_MS;   // one loop of the animation: the ring's, or your file's (loopMs)
     private long touchedAt;
     private long coveredAt = -1;
-
-    /** The setting's default for a device (android.os.Build.MANUFACTURER and MODEL): on for the AYN Thor, whose second screen is an OLED panel that shows the
-     *  companion for hours, off for any other device. Null or blank names are another device */
-    public static boolean onByDefault(String maker, String model) {
-        if (maker == null || model == null) return false;
-        return maker.trim().equalsIgnoreCase("AYN") && model.toLowerCase(java.util.Locale.ROOT).contains("thor");
-    }
 
     /** A stored Black after: one of {@link #MINUTES}, else the default (a value of an older or newer app) */
     public static int minutes(int stored) { return pick(MINUTES, stored); }

@@ -55,7 +55,7 @@ final class CompanionPage {
 
     private final boolean ownScreen;
 
-    // OLED protection (CompanionIdle; Settings › Screens › OLED protection, on by default on the AYN Thor, and the game's own choice in the in-game menu):
+    // OLED protection (CompanionIdle; Settings › Screens › OLED protection, off by default, and the game's own choice in the in-game menu):
     // idle null when the page has no screen of its own; oled whether it protects now (oledChanged turns it while the game runs)
     private CompanionIdle idle;
     private boolean oled;

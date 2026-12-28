@@ -15,15 +15,6 @@ public final class CompanionIdleJvmTest {
         final long t0 = 1_000_000L, idle = new CompanionIdle(t0).idleMs();
         eq(60_000L, idle);   // a minute by default
 
-        // on by default on the AYN Thor only (android.os.Build: MANUFACTURER "AYN", MODEL "AYN Thor" on the device)
-        eq(true, CompanionIdle.onByDefault("AYN", "AYN Thor"));
-        eq(true, CompanionIdle.onByDefault(" ayn ", "Thor"));
-        eq(false, CompanionIdle.onByDefault("AYN", "Odin 2"));
-        eq(false, CompanionIdle.onByDefault("Google", "Thor"));
-        eq(false, CompanionIdle.onByDefault("AYANEO", "AYN Thor"));
-        eq(false, CompanionIdle.onByDefault(null, "AYN Thor"));
-        eq(false, CompanionIdle.onByDefault("AYN", null));
-
         // a minute without a touch covers the screen, not a moment before
         CompanionIdle c = new CompanionIdle(t0);
         eq(false, c.tick(t0 + idle - 1));

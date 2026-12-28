@@ -1,5 +1,5 @@
-"""OLED protection for a companion on a screen of its own (dev.peanuts.companion.CompanionIdle, CompanionPage; Settings › Screens › OLED protection, on by default on
-the AYN Thor only; the in-game menu's Display tab for one game): the timing, the line's places and the device default on the JVM (app/src/jvmtest's
+"""OLED protection for a companion on a screen of its own (dev.peanuts.companion.CompanionIdle, CompanionPage; Settings › Screens › OLED protection, off by default
+on every device; the in-game menu's Display tab for one game): the timing and the line's places on the JVM (app/src/jvmtest's
 CompanionIdleJvmTest; skipped without a JDK), and the wiring: only the pages with a screen of their own get it, a touch on the page starts the minute over,
 the black screen takes the tap that wakes it, frames are not drawn under it, and the in-game switch reaches the pages that show at once."""
 import shutil
@@ -92,9 +92,9 @@ class Wiring(unittest.TestCase):
         self.assertIn('if (ownScreen) {', page)
         self.assertIn('oled = PeanutsPrefs.companionOled(getContext(), id);', page, "the game's own choice, else the setting")
 
-    def test_default_by_device(self):
+    def test_off_by_default(self):
         prefs = read('PeanutsPrefs.java')
-        self.assertIn('getBoolean("companion_oled", CompanionIdle.onByDefault(android.os.Build.MANUFACTURER, android.os.Build.MODEL))', prefs)
+        self.assertIn('getBoolean("companion_oled", false)', prefs, 'on every device, the AYN Thor too')
         game = prefs[prefs.index('public static boolean companionOled(Context c, String titleId)'):]
         self.assertIn('"peanuts_panel"', game[:game.index('}')], "a game's own choice is in the game process's file, as gamePage")
 
